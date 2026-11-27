@@ -971,10 +971,18 @@ def _email_button(link, title='📋 Group Dashboard', sub='Teams & Project Assig
             f'<span style="font-size:12px;font-weight:normal;color:#F3D9DE">{html.escape(sub)}</span></a></td></tr></table>')
 
 
+COURSE = '1013'      # this course's number; a roster Section naming another course is a different class
+
+
 def _section_of(value):
-    "A roster's Section entry ('8', '008', 'SCTC 1013-008') as '08'; '' if it holds no number."
+    """A roster's Section entry ('8', '008', 'SCTC 1013-008') as '08'; '' if it holds no number.
+    A section of another course ('SCTC-1913-001', Honors) keeps its course number, '1913-01', so it is not class 01."""
     found = re.findall(r'\d+', str(value))
-    return f'{int(found[-1]) % 100:02d}' if found else ''
+    if not found:
+        return ''
+    sec = f'{int(found[-1]) % 100:02d}'
+    other = [n for n in found[:-1] if len(n) == 4 and n != COURSE]
+    return f'{other[-1]}-{sec}' if other and COURSE not in found[:-1] else sec
 
 
 def _hash(login):

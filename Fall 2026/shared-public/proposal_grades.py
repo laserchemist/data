@@ -19,7 +19,7 @@ Instructor:  canvas_proposals('08')
              canvas_proposals('08', not_started='')                               leave no-proposal teams blank
              canvas_proposals('08', assignment='Project Proposal (123456)')       update an existing Canvas column
 """
-import csv, html
+import csv, html, re
 
 import group_project as gp
 from proposals import _rows, _missing, PARTS, MIN_CITES, MIN_SOURCES
@@ -31,6 +31,19 @@ FULL = 6
 PARTIAL_TIERS = [(6, 5), (4, 4), (0.5, 3)]
 NOT_STARTED = 0
 N_PARTS = 8
+COURSE = '1013'     # roster sections naming another course (e.g. SCTC-1913-001, Honors) are not this class
+
+
+def _other_course(sections, course=COURSE):
+    """True when every section listed for a roster student names a different course number,
+    e.g. 'SCTC-1913-001' while grading SCTC 1013. A plain '001' has no course number and is kept."""
+    if not course:
+        return False
+    parts = [x for x in re.split(r'[;,|/]\s*', str(sections or '')) if x.strip()]
+    if not parts:
+        return False
+    nums = [re.findall(r'(?<!\d)(\d{4})(?!\d)', x) for x in parts]
+    return all(n and str(course) not in n for n in nums)
 
 
 def _parts(p):
@@ -75,7 +88,7 @@ def proposal_scores(section, full=FULL, tiers=PARTIAL_TIERS, not_started=NOT_STA
 
 
 def canvas_proposals(section, full=FULL, tiers=PARTIAL_TIERS, not_started=NOT_STARTED, complete_drafts=False,
-                     assignment='Group Project Proposal', no_team='', roster=None):
+                     assignment='Group Project Proposal', no_team='', roster=None, course=COURSE):
     """Instructor: write canvas_group_project_proposal_<section>.csv for Grades → Import in Canvas.
     Every roster student on a team gets their team's proposal score (see the top of this file).
 
@@ -85,6 +98,8 @@ def canvas_proposals(section, full=FULL, tiers=PARTIAL_TIERS, not_started=NOT_ST
     assignment                   the Canvas column name; copy it exactly from a gradebook export to update an
                                  existing assignment, e.g. 'Project Proposal (123456)'
     roster                       a roster file other than master_roster.csv / class_<section>.csv
+    course                       roster students whose section names a different course (SCTC-1913-001 when
+                                 grading 1013) are left out unless they joined a team here; course=None keeps everyone
     Also writes group_project_proposal_scores_<section>.csv: one row per team, with what each is missing."""
     section = gp._norm_section(section)
     teams = {t['team']: t for t in proposal_scores(section, full, tiers, not_started, complete_drafts)}
@@ -95,12 +110,17 @@ def canvas_proposals(section, full=FULL, tiers=PARTIAL_TIERS, not_started=NOT_ST
     if r is None:
         return
 
+    # A section like SCTC-1913-001 (Honors) also reduces to class '01': leave those students out unless they joined a team here.
+    other_course = [st for st in r['missing'] if _other_course(st.get('sections'), course)]
+    missing = [st for st in r['missing'] if not _other_course(st.get('sections'), course)]
+    joined_other = [st for st, _, _ in r['on'] if _other_course(st.get('sections'), course)]
+
     rows = []
     for st, m, how in r['on']:
         t = teams.get(m['team'])
         rows.append([st['full'], st['login'], st['sections'] or section, t['points'] if t else not_started,
                      m['team'], how])
-    for st in r['missing']:
+    for st in missing:
         rows.append([st['full'], st['login'], st['sections'] or section, no_team, '(no team)', ''])
     rows.sort(key=lambda x: (x[4] == '(no team)', x[4].lower(), x[0].lower()))
 
@@ -142,9 +162,15 @@ def canvas_proposals(section, full=FULL, tiers=PARTIAL_TIERS, not_started=NOT_ST
              f'<th style="text-align:left;padding:5px 10px">Missing</th></tr>{body}</table></div>')
 
     n_scored = sum(1 for row in rows if row[3] != '')
-    print(f'💾 Saved {path}: {len(r["on"])} students on teams'
-          + (f', {len(r["missing"])} on no team ({"left blank" if no_team == "" else no_team})' if r['missing'] else '')
+    print(f'💾 Saved {path}: {len(rows)} students · {len(r["on"])} on teams'
+          + (f', {len(missing)} on no team ({"left blank" if no_team == "" else no_team})' if missing else '')
           + f' · {n_scored} scores.')
+    if other_course:
+        secs = ', '.join(sorted({str(st.get('sections')) for st in other_course}))
+        print(f'   Left out {len(other_course)} roster student(s) from another course ({secs}).')
+    if joined_other:
+        print(f'   ⚠️ {len(joined_other)} student(s) listed under another course joined a team here and are included: '
+              + ', '.join(sorted(st['full'] for st in joined_other)))
     print(f'   Team summary for your records: {tpath}')
     by_name = sum(1 for _, _, how in r['on'] if how == 'name')
     if by_name:
