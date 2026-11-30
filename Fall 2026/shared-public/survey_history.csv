@@ -1,96 +1,96 @@
-Semester,Year,Confidence,Skills,Anxiety,Prior ability,Ability now,Quiz grade,Recommend,Career,Data story,CA hours,Instructor hours,Power quiz,Concat quiz,Index quiz,String quiz
-Fall 2021,,,2,3,,,,,3,4,,,0,1,0,0
-Fall 2021,,,3,1,,,,,3,4,,,0,1,1,1
-Fall 2021,,,1,3,,,,,2,2,,,1,1,0,0
-Fall 2021,,,1,5,,,,,4,1,,,0,1,0,1
-Fall 2021,,,1,5,,,,,1,2,,,0,1,0,1
-Fall 2021,,,1,5,,,,,1,1,,,0,1,0,0
-Fall 2021,,,1,2,,,,,4,2,,,0,0,0,0
-Fall 2021,,,2,2,,,,,1,2,,,1,1,0,1
-Fall 2021,1st year,,1,5,,,,,2,4,,,1,1,1,1
-Fall 2021,1st year,,1,4,,,,,1,4,,,0,0,0,0
-Fall 2021,1st year,,2,1,,,,,4,1,,,0,1,1,1
-Fall 2021,1st year,,2,2,,,,,1,3,,,0,1,0,1
-Fall 2021,1st year,,1,5,,,,,2,1,,,0,0,0,0
-Fall 2021,1st year,,1,5,,,,,1,2,,,0,0,1,0
-Fall 2021,Junior,,3,3,,,,,1,1,,,0,0,0,1
-Fall 2021,1st year,,1,4,,,,,2,4,,,1,1,0,1
-Fall 2021,1st year,,1,3,,,,,2,3,,,0,0,0,1
-Fall 2021,1st year,,4,2,,,,,4,4,,,1,1,1,1
-Fall 2021,1st year,,1,3,,,,,3,2,,,0,1,1,0
-Fall 2021,Senior,,1,5,,,,,3,2,,,1,0,0,1
-Fall 2021,5th year or more,,1,5,,,,,4,2,,,0,1,1,0
-Fall 2021,1st year,,2,2,,,,,4,4,,,0,1,1,0
-Fall 2021,1st year,,2,2,,,,,4,4,,,0,1,1,0
-Fall 2021,Junior,,1,3,,,,,1,3,,,0,1,0,0
-Fall 2021,5th year or more,,2,2,,,,,2,4,,,0,1,0,0
-Fall 2021,1st year,,1,5,,,,,2,3,,,0,1,0,0
-Fall 2021,5th year or more,,1,3,,,,,3,3,,,0,0,0,0
-Fall 2021,1st year,,1,5,,,,,1,3,,,0,1,0,0
-Fall 2021,1st year,,1,3,,,,,2,2,,,0,0,1,0
-Fall 2021,1st year,,2,1,,,,,4,4,,,0,1,0,0
-Fall 2021,Junior,,2,3,,,,,2,3,,,0,0,1,1
-Fall 2021,Sophomore,,2,4,,,,,3,4,,,0,1,0,0
-Fall 2021,1st year,,2,1,,,,,5,3,,,1,0,1,0
-Fall 2021,1st year,,2,2,,,,,2,2,,,1,1,0,0
-Fall 2021,1st year,,1,5,,,,,3,2,,,1,0,1,1
-Fall 2021,1st year,,2,4,,,,,1,2,,,1,1,1,0
-Fall 2021,Sophomore,,2,3,,,,,4,3,,,0,1,0,0
-Fall 2021,5th year or more,,1,0,,,,,2,2,,,1,1,1,1
-Fall 2021,Junior,,2,3,,,,,4,3,,,1,1,0,1
-Fall 2021,1st year,,4,1,,,,,4,4,,,1,1,1,1
-Fall 2023,Junior,2,,,No coding experience,Beginning,C,5,,,Never,Never,,,,
-Fall 2023,1st year,4,,,Good,Good,A,9,,,1-2 times so far,1-2 times so far,,,,
-Fall 2023,Junior,2,,,No coding experience,Beginning,B,5,,,1-2 times so far,Never,,,,
-Fall 2023,1st year,3,,,Beginning,Average,C,7,,,1-2 times so far,1-2 times so far,,,,
-Fall 2023,1st year,4,,,Beginning,Good,A,10,,,Never,Never,,,,
-Fall 2023,Junior,2,,,No coding experience,Average,B,5,,,Weekly,1-2 times so far,,,,
-Fall 2023,1st year,2,,,No coding experience,Average,B,7,,,Never,Never,,,,
-Fall 2023,Senior,2,,,No coding experience,Beginning,C,5,,,1-2 times so far,Never,,,,
-Fall 2023,1st year,1,,,No coding experience,Beginning,C,6,,,1-2 times so far,Never,,,,
-Fall 2023,1st year,2,,,No coding experience,Average,C,7,,,1-2 times so far,1-2 times so far,,,,
-Fall 2023,1st year,2,,,No coding experience,Beginning,C,5,,,Never,Never,,,,
-Fall 2023,1st year,2,,,No coding experience,Beginning,C,4,,,1-2 times so far,1-2 times so far,,,,
-Fall 2023,1st year,4,,,Beginning,Average,B,4,,,1-2 times so far,Never,,,,
-Fall 2023,Sophomore,4,,,No coding experience,Average,A,9,,,1-2 times so far,1-2 times so far,,,,
-Fall 2023,Sophomore,3,,,No coding experience,Average,C,3,,,1-2 times so far,1-2 times so far,,,,
-Fall 2023,1st year,2,,,Beginning,Average,B,2,,,Never,Never,,,,
-Fall 2023,1st year,4,,,Beginning,Average,B,5,,,Never,Never,,,,
-Fall 2023,1st year,3,,,No coding experience,Average,C,8,,,1-2 times so far,1-2 times so far,,,,
-Fall 2023,Sophomore,3,,,No coding experience,Beginning,B,8,,,1-2 times so far,Never,,,,
-Fall 2023,1st year,2,,,No coding experience,Beginning,B,4,,,1-2 times so far,1-2 times so far,,,,
-Fall 2023,Sophomore,1,,,Beginning,Beginning,D or lower,2,,,Never,Never,,,,
-Fall 2023,1st year,3,,,No coding experience,Beginning,B,7,,,1-2 times so far,1-2 times so far,,,,
-Fall 2023,1st year,3,,,No coding experience,Average,B,9,,,Weekly,Never,,,,
-Fall 2023,1st year,2,,,No coding experience,Beginning,B,5,,,1-2 times so far,Never,,,,
-Fall 2023,Sophomore,1,,,No coding experience,Beginning,D or lower,3,,,Never,Never,,,,
-Fall 2023,Junior,2,,,Beginning,Beginning,B,8,,,Never,Never,,,,
-Fall 2023,Senior,4,,,Beginning,Average,B,5,,,Never,Never,,,,
-Fall 2023,1st year,1,,,No coding experience,Beginning,B,1,,,Never,Never,,,,
-Fall 2023,1st year,3,,,No coding experience,Average,C,5,,,Never,Never,,,,
-Fall 2023,1st year,2,,,No coding experience,Average,C,8,,,Never,Never,,,,
-Fall 2023,1st year,2,,,No coding experience,Average,B,8,,,Never,Never,,,,
-Fall 2023,1st year,1,,,No coding experience,Beginning,C,1,,,1-2 times so far,Never,,,,
-Fall 2023,1st year,1,,,Beginning,Average,C,2,,,Never,Never,,,,
-Fall 2023,1st year,2,,,No coding experience,Beginning,B,7,,,Never,Never,,,,
-Fall 2023,1st year,3,,,No coding experience,Beginning,A,7,,,1-2 times so far,Never,,,,
-Fall 2023,1st year,2,,,No coding experience,Beginning,A,8,,,1-2 times so far,1-2 times so far,,,,
-Fall 2023,1st year,2,,,No coding experience,Beginning,B,7,,,Never,Never,,,,
-Fall 2023,Sophomore,2,,,No coding experience,Beginning,A,10,,,Never,Never,,,,
-Fall 2023,Sophomore,2,,,No coding experience,Beginning,C,6,,,1-2 times so far,Weekly,,,,
-Fall 2023,Senior,1,,,No coding experience,Beginning,B,7,,,Never,Never,,,,
-Fall 2023,Senior,2,,,No coding experience,Beginning,B,5,,,Never,Never,,,,
-Fall 2023,Senior,2,,,Average,Beginning,B,8,,,Never,Never,,,,
-Fall 2023,5th year or more,3,,,Beginning,Average,B,8,,,Never,Never,,,,
-Fall 2023,Junior,1,,,No coding experience,Beginning,B,10,,,Weekly,Never,,,,
-Fall 2023,Senior,3,,,Beginning,Average,B,7,,,Never,Never,,,,
-Fall 2023,1st year,2,,,Beginning,Beginning,C,0,,,Never,Never,,,,
-Fall 2023,1st year,4,,,Beginning,Good,B,7,,,1-2 times so far,1-2 times so far,,,,
-Fall 2023,Junior,3,,,Beginning,Average,B,8,,,Never,Never,,,,
-Fall 2023,1st year,2,,,Average,Average,C,5,,,Never,Never,,,,
-Fall 2023,1st year,3,,,No coding experience,Average,B,8,,,1-2 times so far,Never,,,,
-Fall 2023,1st year,3,,,No coding experience,Average,B,10,,,Never,Never,,,,
-Fall 2023,1st year,2,,,Beginning,Average,A,9,,,Never,Never,,,,
-Fall 2023,1st year,4,,,No coding experience,Average,B,8,,,1-2 times so far,Never,,,,
-Fall 2023,Junior,2,,,No coding experience,Beginning,D or lower,0,,,Never,Never,,,,
-Fall 2023,Sophomore,3,,,Beginning,Average,C,10,,,Never,Never,,,,
+Semester,Section,Date,Year,Confidence,Skills,Anxiety,Prior ability,Ability now,Quiz grade,Recommend,Career,Data story,CA hours,Instructor hours,Power quiz,Concat quiz,Index quiz,String quiz
+Fall 2021,,2021-08-25,,,2,3,,,,,3,4,,,0,1,0,0
+Fall 2021,,2021-08-25,,,3,1,,,,,3,4,,,0,1,1,1
+Fall 2021,,2021-08-25,,,1,3,,,,,2,2,,,1,1,0,0
+Fall 2021,,2021-08-25,,,1,5,,,,,4,1,,,0,1,0,1
+Fall 2021,,2021-08-25,,,1,5,,,,,1,2,,,0,1,0,1
+Fall 2021,,2021-08-25,,,1,5,,,,,1,1,,,0,1,0,0
+Fall 2021,,2021-08-25,,,1,2,,,,,4,2,,,0,0,0,0
+Fall 2021,,2021-08-25,,,2,2,,,,,1,2,,,1,1,0,1
+Fall 2021,,2021-08-25,1st year,,1,5,,,,,2,4,,,1,1,1,1
+Fall 2021,,2021-08-25,1st year,,1,4,,,,,1,4,,,0,0,0,0
+Fall 2021,,2021-08-25,1st year,,2,1,,,,,4,1,,,0,1,1,1
+Fall 2021,,2021-08-25,1st year,,2,2,,,,,1,3,,,0,1,0,1
+Fall 2021,,2021-08-25,1st year,,1,5,,,,,2,1,,,0,0,0,0
+Fall 2021,,2021-08-25,1st year,,1,5,,,,,1,2,,,0,0,1,0
+Fall 2021,,2021-08-25,Junior,,3,3,,,,,1,1,,,0,0,0,1
+Fall 2021,,2021-08-25,1st year,,1,4,,,,,2,4,,,1,1,0,1
+Fall 2021,,2021-08-25,1st year,,1,3,,,,,2,3,,,0,0,0,1
+Fall 2021,,2021-08-25,1st year,,4,2,,,,,4,4,,,1,1,1,1
+Fall 2021,,2021-08-26,1st year,,1,3,,,,,3,2,,,0,1,1,0
+Fall 2021,,2021-08-26,Senior,,1,5,,,,,3,2,,,1,0,0,1
+Fall 2021,,2021-08-26,5th year or more,,1,5,,,,,4,2,,,0,1,1,0
+Fall 2021,,2021-08-26,1st year,,2,2,,,,,4,4,,,0,1,1,0
+Fall 2021,,2021-08-26,1st year,,2,2,,,,,4,4,,,0,1,1,0
+Fall 2021,,2021-08-26,Junior,,1,3,,,,,1,3,,,0,1,0,0
+Fall 2021,,2021-08-26,5th year or more,,2,2,,,,,2,4,,,0,1,0,0
+Fall 2021,,2021-08-26,1st year,,1,5,,,,,2,3,,,0,1,0,0
+Fall 2021,,2021-08-26,5th year or more,,1,3,,,,,3,3,,,0,0,0,0
+Fall 2021,,2021-08-26,1st year,,1,5,,,,,1,3,,,0,1,0,0
+Fall 2021,,2021-08-26,1st year,,1,3,,,,,2,2,,,0,0,1,0
+Fall 2021,,2021-08-26,1st year,,2,1,,,,,4,4,,,0,1,0,0
+Fall 2021,,2021-08-26,Junior,,2,3,,,,,2,3,,,0,0,1,1
+Fall 2021,,2021-08-26,Sophomore,,2,4,,,,,3,4,,,0,1,0,0
+Fall 2021,,2021-08-26,1st year,,2,1,,,,,5,3,,,1,0,1,0
+Fall 2021,,2021-08-26,1st year,,2,2,,,,,2,2,,,1,1,0,0
+Fall 2021,,2021-08-26,1st year,,1,5,,,,,3,2,,,1,0,1,1
+Fall 2021,,2021-08-26,1st year,,2,4,,,,,1,2,,,1,1,1,0
+Fall 2021,,2021-08-26,Sophomore,,2,3,,,,,4,3,,,0,1,0,0
+Fall 2021,,2021-08-26,5th year or more,,1,0,,,,,2,2,,,1,1,1,1
+Fall 2021,,2021-08-26,Junior,,2,3,,,,,4,3,,,1,1,0,1
+Fall 2021,,2021-08-27,1st year,,4,1,,,,,4,4,,,1,1,1,1
+Fall 2023,T/R 8 AM,2023-10-30,Junior,2,,,No coding experience,Beginning,C,5,,,Never,Never,,,,
+Fall 2023,T/R 5:30 PM,2023-10-30,1st year,4,,,Good,Good,A,9,,,1-2 times so far,1-2 times so far,,,,
+Fall 2023,T/R 5:30 PM,2023-10-30,Junior,2,,,No coding experience,Beginning,B,5,,,1-2 times so far,Never,,,,
+Fall 2023,T/R 3:30 PM,2023-10-30,1st year,3,,,Beginning,Average,C,7,,,1-2 times so far,1-2 times so far,,,,
+Fall 2023,T/R 5:30 PM,2023-10-30,1st year,4,,,Beginning,Good,A,10,,,Never,Never,,,,
+Fall 2023,T/R 5:30 PM,2023-10-30,Junior,2,,,No coding experience,Average,B,5,,,Weekly,1-2 times so far,,,,
+Fall 2023,T/R 8 AM,2023-10-30,1st year,2,,,No coding experience,Average,B,7,,,Never,Never,,,,
+Fall 2023,T/R 5:30 PM,2023-10-30,Senior,2,,,No coding experience,Beginning,C,5,,,1-2 times so far,Never,,,,
+Fall 2023,T/R 3:30 PM,2023-10-30,1st year,1,,,No coding experience,Beginning,C,6,,,1-2 times so far,Never,,,,
+Fall 2023,T/R 8 AM,2023-10-30,1st year,2,,,No coding experience,Average,C,7,,,1-2 times so far,1-2 times so far,,,,
+Fall 2023,T/R 3:30 PM,2023-10-30,1st year,2,,,No coding experience,Beginning,C,5,,,Never,Never,,,,
+Fall 2023,T/R 3:30 PM,2023-10-30,1st year,2,,,No coding experience,Beginning,C,4,,,1-2 times so far,1-2 times so far,,,,
+Fall 2023,T/R 8 AM,2023-10-30,1st year,4,,,Beginning,Average,B,4,,,1-2 times so far,Never,,,,
+Fall 2023,T/R 8 AM,2023-10-30,Sophomore,4,,,No coding experience,Average,A,9,,,1-2 times so far,1-2 times so far,,,,
+Fall 2023,T/R 5:30 PM,2023-10-30,Sophomore,3,,,No coding experience,Average,C,3,,,1-2 times so far,1-2 times so far,,,,
+Fall 2023,T/R 8 AM,2023-10-30,1st year,2,,,Beginning,Average,B,2,,,Never,Never,,,,
+Fall 2023,T/R 3:30 PM,2023-10-30,1st year,4,,,Beginning,Average,B,5,,,Never,Never,,,,
+Fall 2023,T/R 8 AM,2023-10-30,1st year,3,,,No coding experience,Average,C,8,,,1-2 times so far,1-2 times so far,,,,
+Fall 2023,T/R 5:30 PM,2023-10-30,Sophomore,3,,,No coding experience,Beginning,B,8,,,1-2 times so far,Never,,,,
+Fall 2023,T/R 8 AM,2023-10-31,1st year,2,,,No coding experience,Beginning,B,4,,,1-2 times so far,1-2 times so far,,,,
+Fall 2023,T/R 8 AM,2023-10-31,Sophomore,1,,,Beginning,Beginning,D or lower,2,,,Never,Never,,,,
+Fall 2023,T/R 8 AM,2023-10-31,1st year,3,,,No coding experience,Beginning,B,7,,,1-2 times so far,1-2 times so far,,,,
+Fall 2023,T/R 8 AM,2023-10-31,1st year,3,,,No coding experience,Average,B,9,,,Weekly,Never,,,,
+Fall 2023,T/R 8 AM,2023-10-31,1st year,2,,,No coding experience,Beginning,B,5,,,1-2 times so far,Never,,,,
+Fall 2023,T/R 8 AM,2023-10-31,Sophomore,1,,,No coding experience,Beginning,D or lower,3,,,Never,Never,,,,
+Fall 2023,T/R 5:30 PM,2023-10-31,Junior,2,,,Beginning,Beginning,B,8,,,Never,Never,,,,
+Fall 2023,T/R 3:30 PM,2023-10-31,Senior,4,,,Beginning,Average,B,5,,,Never,Never,,,,
+Fall 2023,T/R 3:30 PM,2023-10-31,1st year,1,,,No coding experience,Beginning,B,1,,,Never,Never,,,,
+Fall 2023,T/R 3:30 PM,2023-10-31,1st year,3,,,No coding experience,Average,C,5,,,Never,Never,,,,
+Fall 2023,T/R 3:30 PM,2023-10-31,1st year,2,,,No coding experience,Average,C,8,,,Never,Never,,,,
+Fall 2023,T/R 3:30 PM,2023-10-31,1st year,2,,,No coding experience,Average,B,8,,,Never,Never,,,,
+Fall 2023,T/R 3:30 PM,2023-10-31,1st year,1,,,No coding experience,Beginning,C,1,,,1-2 times so far,Never,,,,
+Fall 2023,T/R 3:30 PM,2023-10-31,1st year,1,,,Beginning,Average,C,2,,,Never,Never,,,,
+Fall 2023,T/R 3:30 PM,2023-10-31,1st year,2,,,No coding experience,Beginning,B,7,,,Never,Never,,,,
+Fall 2023,T/R 3:30 PM,2023-10-31,1st year,3,,,No coding experience,Beginning,A,7,,,1-2 times so far,Never,,,,
+Fall 2023,T/R 3:30 PM,2023-10-31,1st year,2,,,No coding experience,Beginning,A,8,,,1-2 times so far,1-2 times so far,,,,
+Fall 2023,T/R 5:30 PM,2023-10-31,1st year,2,,,No coding experience,Beginning,B,7,,,Never,Never,,,,
+Fall 2023,T/R 3:30 PM,2023-10-31,Sophomore,2,,,No coding experience,Beginning,A,10,,,Never,Never,,,,
+Fall 2023,T/R 5:30 PM,2023-10-31,Sophomore,2,,,No coding experience,Beginning,C,6,,,1-2 times so far,Weekly,,,,
+Fall 2023,T/R 5:30 PM,2023-10-31,Senior,1,,,No coding experience,Beginning,B,7,,,Never,Never,,,,
+Fall 2023,T/R 5:30 PM,2023-10-31,Senior,2,,,No coding experience,Beginning,B,5,,,Never,Never,,,,
+Fall 2023,T/R 5:30 PM,2023-10-31,Senior,2,,,Average,Beginning,B,8,,,Never,Never,,,,
+Fall 2023,T/R 5:30 PM,2023-10-31,5th year or more,3,,,Beginning,Average,B,8,,,Never,Never,,,,
+Fall 2023,T/R 5:30 PM,2023-10-31,Junior,1,,,No coding experience,Beginning,B,10,,,Weekly,Never,,,,
+Fall 2023,T/R 5:30 PM,2023-10-31,Senior,3,,,Beginning,Average,B,7,,,Never,Never,,,,
+Fall 2023,T/R 8 AM,2023-11-01,1st year,2,,,Beginning,Beginning,C,0,,,Never,Never,,,,
+Fall 2023,T/R 8 AM,2023-11-01,1st year,4,,,Beginning,Good,B,7,,,1-2 times so far,1-2 times so far,,,,
+Fall 2023,T/R 3:30 PM,2023-10-31,Junior,3,,,Beginning,Average,B,8,,,Never,Never,,,,
+Fall 2023,T/R 8 AM,2023-11-02,1st year,2,,,Average,Average,C,5,,,Never,Never,,,,
+Fall 2023,T/R 8 AM,2023-11-02,1st year,3,,,No coding experience,Average,B,8,,,1-2 times so far,Never,,,,
+Fall 2023,T/R 8 AM,2023-11-02,1st year,3,,,No coding experience,Average,B,10,,,Never,Never,,,,
+Fall 2023,T/R 3:30 PM,2023-11-02,1st year,2,,,Beginning,Average,A,9,,,Never,Never,,,,
+Fall 2023,T/R 8 AM,2023-11-03,1st year,4,,,No coding experience,Average,B,8,,,1-2 times so far,Never,,,,
+Fall 2023,T/R 5:30 PM,2023-11-03,Junior,2,,,No coding experience,Beginning,D or lower,0,,,Never,Never,,,,
+Fall 2023,T/R 8 AM,2023-11-07,Sophomore,3,,,Beginning,Average,C,10,,,Never,Never,,,,

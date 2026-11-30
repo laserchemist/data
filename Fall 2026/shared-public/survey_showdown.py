@@ -11,12 +11,20 @@ with survey_history.csv (the Fall 2021 first-day survey and the Fall 2023 mid-se
    any teammate has the right observed difference, p-value and decision. First team to finish all six wins.
 
     Students:   survey_form()     survey = survey_data()     survey_check()
-    Instructor: survey_control('08')   survey_light('08')   survey_board('08')   survey_key('08')   survey_reset('08', confirm='08')
+    Instructor: survey_control('08')   survey_light('08')   survey_board('08')   survey_key('08')   survey_export()
+                survey_reset('08', confirm='08')
+
+💾 Keeping the data. survey_export() writes every closed class's answers (anonymous, coded, one row per student) to
+    survey_showdown_<TERM>.csv                   this term only, with Section and Date columns
+    survey_history_with_<TERM>.csv               survey_history.csv plus this term: put it in the course repo as
+                                                 survey_history.csv, and next term's classes are compared with this one
+It runs by itself whenever the survey closes or survey_key runs from a folder that holds the class rosters
+(master_roster.csv or class_NN.csv: the instructor's folder), so the export never lands where students work.
 
 Saved in /home/jovyan/shared-public/group_project/<TERM>/challenges/survey_showdown/<section>/
     state.json   responses/<player>.json   snapshot.json   checkins/<player>.json
 """
-import os, glob, html, json, shutil, datetime, io, base64, csv, functools
+import os, re, glob, html, json, shutil, datetime, io, base64, csv, functools
 
 import warnings
 import numpy as np
@@ -29,9 +37,16 @@ from group_project import _dir, _read, _write, _now, _ns, _box, _show, _my_recor
 from class_games import _player, _live, _norm_section, WHEEL_COLORS, CHERRY, GOLD, MEDALS
 
 __all__ = ['survey_form', 'survey_data', 'survey_check', 'THIS_TERM', 'TESTS', 'QUESTIONS',
-           'survey_control', 'survey_light', 'survey_board', 'survey_key', 'survey_reset', 'survey_scores']
+           'survey_control', 'survey_light', 'survey_board', 'survey_key', 'survey_reset', 'survey_scores', 'survey_export']
 
-THIS_TERM = 'Fall 2026'
+
+def _term_label(term):
+    "'Fall2026' -> 'Fall 2026'."
+    m = re.match(r'([A-Za-z]+)\s*(\d{4})$', str(term).strip())
+    return f'{m.group(1).capitalize()} {m.group(2)}' if m else str(term)
+
+
+THIS_TERM = _term_label(gp.TERM)
 HISTORY = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'survey_history.csv')
 REPS = 20000                 # simulations behind the answer key
 TOLERANCE = 0.035            # a p-value this close to the key counts (2000 repetitions land well inside it)
@@ -79,6 +94,8 @@ NUMERIC = ['Confidence', 'Skills', 'Anxiety', 'Quiz points', 'Recommend', 'Caree
 COLUMNS = ['Semester', 'Year', 'Confidence', 'Skills', 'Anxiety', 'Prior ability', 'Ability now', 'Quiz grade', 'Quiz points',
            'Recommend', 'Career', 'Data story', 'CA hours', 'Instructor hours', 'Power quiz', 'Concat quiz', 'Index quiz',
            'String quiz']
+# the columns kept in survey_history.csv and in the export (Quiz points is worked out from Quiz grade)
+SAVED_COLUMNS = ['Semester', 'Section', 'Date'] + [c for c in COLUMNS if c not in ('Semester', 'Quiz points')]
 
 # ---------------------------------------------------------------------------- the six tests
 # tail: 'two' = |difference| at least as big · 'greater' = at least as big · 'less' = at least as small
@@ -166,6 +183,8 @@ def _history_rows():
     out = []
     with open(HISTORY, newline='', encoding='utf-8') as f:
         for r in csv.DictReader(f):
+            if r.get('Semester') == THIS_TERM:          # this term comes from the live survey, never twice
+                continue
             row = {c: r.get(c, '') for c in COLUMNS}
             for c in NUMERIC:
                 row[c] = float(row[c]) if row.get(c, '') not in ('', None) else np.nan
@@ -454,6 +473,10 @@ def survey_control(section, pool=None):
             _write(os.path.join(_folder(section), 'snapshot.json'), {'answers': answers, 'sections': sources, 'at': _now()})
             _set_state(section, 'closed', sections=sources)
         refresh()
+        saved = _auto_export()
+        if saved:
+            status.value += (f'<div style="font-family:system-ui,sans-serif;font-size:13px;color:#2E7D50;margin-left:8px">'
+                             f'💾 Saved {html.escape(saved)}</div>')
 
     def on_reopen(_):
         if _state(section)['phase'] == 'closed':
@@ -577,6 +600,9 @@ def survey_key(section):
     if not snap:
         print(f'Class {section}: close the survey first (survey_control).')
         return
+    saved = _auto_export()
+    if saved:
+        print(f'💾 Saved {saved}')
     parts = [f'<div style="font-family:system-ui,sans-serif;max-width:1000px"><div style="font-size:1.4em;font-weight:900;color:{CHERRY}">'
              f'🔑 Survey Showdown · answer key · class {section}</div><div style="color:#555;margin-bottom:8px">'
              f'{len(snap["answers"])} answers this term · p-values from {REPS:,} shuffles; students\' p-values within '
@@ -629,3 +655,79 @@ def survey_scores(section):
         suffix = {1: 'st', 2: 'nd', 3: 'rd'}.get(place if place < 20 else place % 10, 'th')
         out[t['team']] = f'📊 Survey Showdown {t["n"]}/{len(TESTS)} ({place}{suffix})'
     return out
+
+
+# ============================================================================ instructor: keeping the data
+def _closed_sections():
+    base = os.path.join(gp.ROOT, gp.TERM, 'challenges', 'survey_showdown')
+    out = []
+    for d in sorted(glob.glob(os.path.join(base, '*'))):
+        sec = os.path.basename(d)
+        if os.path.isdir(d) and _state(sec)['phase'] == 'closed':
+            out.append(sec)
+    return out
+
+
+def _saved_row(answers, section, date):
+    row = _coded(answers, THIS_TERM)
+    row.update(Section=section, Date=date)
+    return row
+
+
+def _cell(v):
+    if isinstance(v, float):
+        return '' if np.isnan(v) else (int(v) if v.is_integer() else v)
+    return v
+
+
+def survey_export(sections='all', folder='.', quiet=False):
+    """Instructor: save this term's survey answers for later study, anonymous (no name, team or login; rows shuffled).
+    Each student counts once, in their own class, even if a class was pooled with another for its race.
+    sections: 'all' (every class whose survey is closed) or a list like ['01', '03'].
+    Writes, in folder:
+        survey_showdown_<TERM>.csv           this term: Semester, Section, Date, then every question (coded as in the history)
+        survey_history_with_<TERM>.csv       the earlier classes plus this term. To compare next term's classes with
+                                             this one, put it in the course repo as shared-public/survey_history.csv
+    Safe to run again: both files are rewritten from the saved answers. Returns the two paths."""
+    secs = _closed_sections() if sections == 'all' else [_norm_section(s) for s in sections]
+    rows = []
+    for sec in secs:
+        resp = _responses(sec)
+        np.random.shuffle(resp)                          # no order to link a row back to a student
+        rows += [_saved_row(r['answers'], sec, str(r.get('at', ''))[:10]) for r in resp]
+    term = gp.TERM
+    here = os.path.join(folder, f'survey_showdown_{term}.csv')
+    both = os.path.join(folder, f'survey_history_with_{term}.csv')
+    with open(here, 'w', newline='', encoding='utf-8') as f:
+        w = csv.writer(f)
+        w.writerow(SAVED_COLUMNS)
+        w.writerows([[_cell(r.get(c, '')) for c in SAVED_COLUMNS] for r in rows])
+    with open(HISTORY, newline='', encoding='utf-8') as f:
+        old = [r for r in csv.DictReader(f) if r.get('Semester') != THIS_TERM]
+    with open(both, 'w', newline='', encoding='utf-8') as f:
+        w = csv.writer(f)
+        w.writerow(SAVED_COLUMNS)
+        w.writerows([[r.get(c, '') for c in SAVED_COLUMNS] for r in old])
+        w.writerows([[_cell(r.get(c, '')) for c in SAVED_COLUMNS] for r in rows])
+    if not quiet:
+        print(f'💾 Saved {here}: {len(rows)} answers from class{"es" if len(secs) != 1 else ""} {", ".join(secs) or "(none closed yet)"}.')
+        print(f'💾 Saved {both}: {len(old)} earlier answers + this term.')
+        print('   Next term: put that second file in the course repo as shared-public/survey_history.csv '
+              '(and keep the newest copy somewhere safe: shared-public is writable by every student).')
+    return here, both
+
+
+def _in_roster_folder():
+    "True when this notebook runs in the instructor's folder: the one that holds the class rosters."
+    return os.path.exists(gp.MASTER_ROSTER) or bool(glob.glob('class_[0-9]*.csv'))
+
+
+def _auto_export():
+    "survey_export() when running from the roster folder; the saved file's name, or '' (never breaks a class)."
+    if not _in_roster_folder():
+        return ''
+    try:
+        here, _ = survey_export(quiet=True)
+        return f'{os.path.basename(here)} and survey_history_with_{gp.TERM}.csv in this folder'
+    except Exception:
+        return ''
