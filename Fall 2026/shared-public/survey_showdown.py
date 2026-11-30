@@ -13,6 +13,9 @@ with survey_history.csv (the Fall 2021 first-day survey and the Fall 2023 mid-se
     Students:   survey_form()     survey = survey_data()     survey_check()
     Instructor: survey_control('08')   survey_light('08')   survey_board('08')   survey_key('08')   survey_export()
                 survey_reset('08', confirm='08')
+    Testing:    survey_practice('08') in the student notebook: no team needed, no start light, nothing saved
+                (answers stay in the notebook, check-ins are not written). Before the real survey closes, the data is
+                a made-up class of 24; after, the real one. survey_practice(on=False) ends it.
 
 💾 Keeping the data. survey_export() writes every closed class's answers (anonymous, coded, one row per student) to
     survey_showdown_<TERM>.csv                   this term only, with Section and Date columns
@@ -37,7 +40,8 @@ from group_project import _dir, _read, _write, _now, _ns, _box, _show, _my_recor
 from class_games import _player, _live, _norm_section, WHEEL_COLORS, CHERRY, GOLD, MEDALS
 
 __all__ = ['survey_form', 'survey_data', 'survey_check', 'THIS_TERM', 'TESTS', 'QUESTIONS',
-           'survey_control', 'survey_light', 'survey_board', 'survey_key', 'survey_reset', 'survey_scores', 'survey_export']
+           'survey_control', 'survey_light', 'survey_board', 'survey_key', 'survey_reset', 'survey_scores', 'survey_export',
+           'survey_practice']
 
 
 def _term_label(term):
@@ -194,8 +198,7 @@ def _history_rows():
 
 def _rows(section):
     "Every row of the class table: the earlier surveys, then this class (frozen, in shuffled order)."
-    snap = _snapshot(section) or {}
-    rows = _history_rows() + [_coded(a, THIS_TERM) for a in snap.get('answers', [])]
+    rows = _history_rows() + [_coded(a, THIS_TERM) for a in _class_answers(section)]
     for row in rows:
         row['Quiz points'] = float(GRADE_POINTS[row['Quiz grade']]) if row['Quiz grade'] in GRADE_POINTS else np.nan
     return rows
@@ -240,13 +243,72 @@ def _key_cached(section, stamp, k):
             'mean_now': float(values[now].mean()), 'mean_then': float(values[~now].mean())}
 
 
+def _stamp(section):
+    "What the answer key depends on: the frozen snapshot, or (practice) the made-up class and the practice answers."
+    snap = _snapshot(section)
+    if snap:
+        return snap.get('at', '')
+    return 'practice:' + json.dumps(_class_answers(section), sort_keys=True)
+
+
 def _key(section, k):
-    snap = _snapshot(section) or {}
-    return _key_cached(_norm_section(section), snap.get('at', ''), k)
+    return _key_cached(_norm_section(section), _stamp(section), k)
+
+
+# ============================================================================ practice mode (instructor testing)
+_PRACTICE = {}          # {'section', 'team', 'answers'} while practice mode is on; never written to disk
+
+
+def survey_practice(section='01', on=True):
+    """Instructor: try the whole Survey Showdown from the student notebook without a team and without saving anything.
+    The form keeps your answers in this notebook only; survey_data() gives the real class once its survey is closed,
+    and until then a made-up class of 24 (plus your practice answers); survey_check() ignores the start light and
+    writes no check-in, so no team's score changes. survey_practice(on=False) ends it."""
+    _PRACTICE.clear()
+    if not on:
+        _show(_box('🧪 Practice mode is off.', 'The notebook is back to normal: a team and the start light are needed again.'))
+        return
+    section = _norm_section(section)
+    _PRACTICE.update(section=section, team='🧪 Practice', answers=None)
+    real = bool(_snapshot(section))
+    _show(_box(f'🧪 Practice mode · class {section}',
+               'Nothing you do is saved: no answers in the class data, no check-ins on any team, no exports. '
+               + ('This class\'s survey is closed, so survey_data() gives its real data.' if real else
+                  'This class\'s survey is not closed yet, so survey_data() gives a made-up class of 24 (plus your answers).')
+               + ' survey_practice(on=False) ends it.', GOLD))
+
+
+def _made_up_class(section):
+    "24 made-up answers for practice, the same every time for a class."
+    rng = np.random.RandomState(int(section) if str(section).isdigit() else 0)
+    out = []
+    for _ in range(24):
+        ans = {}
+        for col, _, options, _ in QUESTIONS:
+            w = np.ones(len(options))
+            if col in ANSWERS:                           # most of the class knows its Python by now
+                w[options.index(ANSWERS[col])] = 4 * (len(options) - 1)
+            elif col in ('Confidence', 'Skills', 'Data story', 'Recommend'):
+                w = np.arange(1, len(options) + 1, dtype=float)   # leaning toward the top of the scale
+            ans[col] = options[rng.choice(len(options), p=w / w.sum())]
+        out.append(ans)
+    return out
+
+
+def _class_answers(section):
+    "This term's answers for a class: the frozen snapshot, or in practice mode a made-up class (plus the practice answers)."
+    snap = _snapshot(section)
+    if snap:
+        return snap.get('answers', [])
+    if _PRACTICE.get('section') == _norm_section(section):
+        return _made_up_class(section) + ([_PRACTICE['answers']] if _PRACTICE.get('answers') else [])
+    return []
 
 
 # ============================================================================ student side
 def _need_team():
+    if _PRACTICE:
+        return {'player': 'practice', 'name': 'Instructor (practice)', 'section': _PRACTICE['section'], 'team': _PRACTICE['team']}
     rec = _my_record()
     if not rec or not rec.get('team'):
         _show(_box('🎡 You are not on a team yet.', 'Open GroupProject_Teams, sign in and spin first; then run this cell again.', CHERRY))
@@ -263,7 +325,7 @@ def survey_form():
     if not rec:
         return
     section = rec['section']
-    st = _state(section)
+    st = {'phase': 'open'} if _PRACTICE else _state(section)
     if st['phase'] == 'waiting':
         _show(_box('⏳ The survey is not open yet.', 'Run this cell again when your instructor opens it.'))
         return
@@ -271,7 +333,7 @@ def survey_form():
         _show(_box('🔒 The survey is closed.', 'Your class\'s answers are frozen. Go on to Part 2: load the data!'))
         return
     path = os.path.join(_folder(section, 'responses'), f'{_player()}.json')
-    old = (_read(path) or {}).get('answers', {})
+    old = (_PRACTICE.get('answers') or {}) if _PRACTICE else (_read(path) or {}).get('answers', {})
     picks, rows = {}, []
     for i, (col, text, options, _) in enumerate(QUESTIONS, start=1):
         picks[col] = widgets.Dropdown(options=[CHOOSE] + options, value=old.get(col) if old.get(col) in options else CHOOSE,
@@ -287,6 +349,10 @@ def survey_form():
         missing = [i for i, (col, *_) in enumerate(QUESTIONS, start=1) if picks[col].value == CHOOSE]
         if missing:
             said.value = f'<b style="color:{CHERRY}">⚠️ Answer every question first (still blank: {", ".join(map(str, missing))}).</b>'
+            return
+        if _PRACTICE:
+            _PRACTICE['answers'] = {col: w.value for col, w in picks.items()}
+            said.value = '<b style="color:#B8860B">🧪 Practice: your answers are kept in this notebook only (not in the class data).</b>'
             return
         if _state(section)['phase'] != 'open':
             said.value = f'<b style="color:{CHERRY}">🔒 The survey just closed. Your earlier answers (if any) were kept.</b>'
@@ -310,6 +376,10 @@ def survey_data():
     rec = _need_team()
     if not rec:
         return None
+    if _PRACTICE:
+        if not _snapshot(rec['section']):
+            _show(_box('🧪 Practice data', f'A made-up class of 24 stands in for {THIS_TERM} until the real survey closes.', GOLD))
+        return _table(_rows(rec['section']))
     if _state(rec['section'])['phase'] != 'closed' or not _snapshot(rec['section']):
         _show(_box('🔒 The data unlocks when your instructor closes the survey.', 'Answer the survey above, then run this cell again.'))
         return None
@@ -386,6 +456,15 @@ def survey_check():
     if not rec:
         return
     section, team = rec['section'], rec['team']
+    if _PRACTICE:
+        rows = ''.join(f'<tr><td style="padding:3px 8px;font-size:18px">{"✅" if ok else "⬜"}</td>'
+                       f'<td style="padding:3px 8px"><b>Test {k}</b> · {html.escape(TESTS[k - 1]["short"])} vs {TESTS[k - 1]["other"]}</td>'
+                       f'<td style="padding:3px 8px;color:{"#2E7D50" if ok else CHERRY}">{html.escape(hint)}</td></tr>'
+                       for k, (ok, hint) in enumerate(_checks(section, _ns()), start=1))
+        _show(f'<div style="font-family:sans-serif;max-width:820px"><div style="font-size:1.35em;font-weight:900;color:#B8860B;'
+              f'margin:6px 0">🧪 Practice check · class {section} · not saved</div>'
+              f'<table style="border-collapse:collapse;font-size:1.02em">{rows}</table></div>')
+        return
     if not _snapshot(section):
         _show(_box('🔒 The data is not out yet.', 'Your instructor closes the survey first.'))
         return
