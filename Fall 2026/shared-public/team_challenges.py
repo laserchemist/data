@@ -509,6 +509,12 @@ def team_scores(section):
     for team, pts, _ in poker:
         place = next(j for j, x in enumerate(poker) if x[1] == pts) + 1
         out.setdefault(team, []).append(f'🃏 P-value Poker {pts} pt{"" if pts == 1 else "s"} ({_ordinal(place)})')
+    try:                                                # 📊 Survey Showdown, if survey_showdown.py is there
+        import survey_showdown
+        for team, line in survey_showdown.survey_scores(section).items():
+            out.setdefault(team, []).append(line)
+    except Exception:
+        pass
     return {team: ' · '.join(lines) for team, lines in out.items()}
 
 
