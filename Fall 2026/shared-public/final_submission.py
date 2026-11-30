@@ -585,14 +585,25 @@ def finals_slideshow(section, semester=None, submitted_only=True, shuffle=False,
     """Instructor: a slide show of a class's final projects: group_project_finals_<section>_slides.html.
     A title slide with the course, semester and section, then one slide per team: title, members, data set,
     the key figure with its caption, and the abstract. section='all' for every class; shuffle=True for random order.
+    Teams come in speaking order (with their time) when the class has drawn slots with speaking_wheel.
     To present: right-click the file → Open in New Browser Tab. ← → (or click) to move, F for full screen."""
     items = _collect(section, submitted_only)
     if not items:
         print(f'No {"submitted " if submitted_only else ""}final projects for {_label(section).lower()} yet.'
               + (' Use submitted_only=False to include drafts.' if submitted_only else ''))
         return
+    slot = {}
     if shuffle:
         random.shuffle(items)
+    else:                               # speaking order, when the class has drawn its slots (speaking_wheel)
+        try:
+            from speaking_slots import load_schedule
+            for sec in {it[0] for it in items}:
+                for k, o in enumerate(sorted((load_schedule(sec) or {}).get('order', []), key=lambda o: o['slot'])):
+                    slot[(sec, o['team'])] = (k, o['time'])
+            items.sort(key=lambda it: (it[0], slot.get((it[0], it[1]), (99, ''))[0]))
+        except ImportError:
+            pass
     sem = semester or _semester()
     title = title or 'Final Projects'
     tag = 'all' if str(section).lower() == 'all' else _norm_section(section)
@@ -607,7 +618,8 @@ def finals_slideshow(section, semester=None, submitted_only=True, shuffle=False,
                   else '<figure class="nofig">No key figure</figure>')
         slides.append(
             f'<section class="slide" hidden>{bar}<div class="top" style="border-left-color:{color}">'
-            f'<div class="team" style="color:{color}">{html.escape(t)}{" · section " + s if tag == "all" else ""}</div>'
+            f'<div class="team" style="color:{color}">{html.escape(t)}{" · section " + s if tag == "all" else ""}'
+            f'{" · 🎤 " + html.escape(slot[(s, t)][1]) if (s, t) in slot else ""}</div>'
             f'<h2>{html.escape(p.get("title") or "untitled")}</h2>'
             f'<div class="who">{_members_html(p.get("members"))} &nbsp;·&nbsp; 📂 {html.escape(p.get("dataset", ""))}</div></div>'
             f'<div class="body">{figure}<div class="abs"><div class="lab">Abstract</div>{html.escape(p.get("abstract", ""))}</div></div>'

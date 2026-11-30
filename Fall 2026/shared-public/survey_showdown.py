@@ -524,12 +524,13 @@ def survey_control(section, pool=None):
     import ipywidgets as widgets
     from IPython.display import display
     section = _norm_section(section)
-    b_open = widgets.Button(description='📝 Open the survey', layout=widgets.Layout(width='190px', height='42px'),
+    size = dict(height='42px', flex='0 0 auto')
+    b_open = widgets.Button(description='📝 Open the survey', layout=widgets.Layout(width='190px', **size),
                             style={'button_color': '#2E7D50', 'text_color': 'white', 'font_weight': 'bold'})
-    b_close = widgets.Button(description='🔒 Close & release the data', layout=widgets.Layout(width='240px', height='42px'),
+    b_close = widgets.Button(description='🔒 Close & release the data', layout=widgets.Layout(width='240px', **size),
                              style={'button_color': CHERRY, 'text_color': 'white', 'font_weight': 'bold'})
-    b_reopen = widgets.Button(description='↩️ Reopen', layout=widgets.Layout(width='110px', height='42px'))
-    b_count = widgets.Button(description='🔄', tooltip='Update the count', layout=widgets.Layout(width='50px', height='42px'))
+    b_reopen = widgets.Button(description='↩️ Reopen', layout=widgets.Layout(width='120px', **size))
+    b_count = widgets.Button(description='🔄 Count', tooltip='Update the answer count', layout=widgets.Layout(width='110px', **size))
     status = widgets.HTML()
     sources = [section] + [_norm_section(s) for s in (pool or []) if _norm_section(s) != section]
 
@@ -540,14 +541,17 @@ def survey_control(section, pool=None):
         b_open.disabled = st['phase'] != 'waiting'
         b_close.disabled = st['phase'] != 'open'
         b_reopen.disabled = st['phase'] != 'closed'
-        said = {'waiting': 'Not open yet.',
-                'open': f'Survey OPEN · <b>{n}</b> answers so far' + (f' (from classes {", ".join(sources)})' if len(sources) > 1 else '')
+        said = {'waiting': 'Not open yet. Click <b>📝 Open the survey</b> when the class is ready.',
+                'open': f'🟢 The survey is <b>OPEN</b> (so Open is greyed out) · <b>{n}</b> answers so far' + (f' (from classes {", ".join(sources)})' if len(sources) > 1 else '')
                         + '. Close it to release the data.',
-                'closed': f'Closed · <b>{len((snap or {}).get("answers", []))}</b> answers frozen in the data. '
-                          'Now start the race with survey_light.'}[st['phase']]
+                'closed': f'🔒 Closed · <b>{len((snap or {}).get("answers", []))}</b> answers frozen in the data. '
+                          'Now start the race with survey_light. ↩️ Reopen lets students answer again.'}[st['phase']]
+        if st['phase'] != 'waiting':
+            said += (f'<div style="color:#888;font-size:12px;margin-top:2px">To start this class over from the beginning: '
+                     f'survey_reset({section!r}, confirm={section!r}) (files are archived, not deleted).</div>')
         if st['phase'] == 'open' and 0 < n < 8:
             said += ' ⚠️ With so few answers the tests have little power: think about pool=[...].'
-        status.value = f'<div style="font-family:system-ui,sans-serif;font-size:15px;margin-left:8px"><b>Class {section}</b> · {said}</div>'
+        status.value = f'<div style="font-family:system-ui,sans-serif;font-size:15px;margin:6px 0 0 2px"><b>Class {section}</b> · {said}</div>'
 
     def on_open(_):
         if _state(section)['phase'] == 'waiting':
@@ -564,7 +568,7 @@ def survey_control(section, pool=None):
         refresh()
         saved = _auto_export()
         if saved:
-            status.value += (f'<div style="font-family:system-ui,sans-serif;font-size:13px;color:#2E7D50;margin-left:8px">'
+            status.value += (f'<div style="font-family:system-ui,sans-serif;font-size:13px;color:#2E7D50;margin:2px 0 0 2px">'
                              f'💾 Saved {html.escape(saved)}</div>')
 
     def on_reopen(_):
@@ -582,7 +586,8 @@ def survey_control(section, pool=None):
     b_reopen.on_click(on_reopen)
     b_count.on_click(lambda _: refresh())
     refresh()
-    display(widgets.HBox([b_open, b_close, b_reopen, b_count, status], layout=widgets.Layout(align_items='center', gap='10px')))
+    display(widgets.VBox([widgets.HBox([b_open, b_close, b_reopen, b_count], layout=widgets.Layout(gap='10px', flex_flow='row wrap')),
+                          status]))
 
 
 def survey_light(section):
