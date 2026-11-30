@@ -80,10 +80,11 @@ QUESTIONS = [
     ('CA hours', 'How often do you visit Course Assistant office hours?', ['Never', '1-2 times so far', 'Weekly'], 'Fall 2023'),
     ('Instructor hours', 'How often do you attend Instructor office hours?', ['Never', '1-2 times so far', 'Weekly'], 'Fall 2023'),
     ('Year', 'What class year are you?', ['1st year', 'Sophomore', 'Junior', 'Senior', '5th year or more'], 'both'),
-    ('Power quiz', 'In Python, what would be the output of 6**2 + 3**2 ?', ['18', '45', 'Error', '13'], 'Fall 2021'),
-    ('Concat quiz', 'In Python, what would be the output of "Flag" + "pole" ?',
+    # `backticks` show as code in the form, so the Python stands apart from the sentence (the wording is the 2021 wording)
+    ('Power quiz', 'In Python, what would be the output of `6**2 + 3**2` ?', ['18', '45', 'Error', '13'], 'Fall 2021'),
+    ('Concat quiz', 'In Python, what would be the output of `"Flag" + "pole"` ?',
      ['Flagpole', 'Flag pole', 'flagpole', 'Flag+pole', 'Error'], 'Fall 2021'),
-    ('Index quiz', 'In Python, what would be the index of the character a in "Flagpole" ?',
+    ('Index quiz', "In Python, what would be the index of the character `'a'` in `\"Flagpole\"` ?",
      ['2', '3', '4', 'none of the above'], 'Fall 2021'),
     ('String quiz', 'In Python, what is the correct way of converting an integer to a string?',
      ['convert_to_string(integer)', 'str(integer)', 'string(integer)', 'change_to_string(integer)'], 'Fall 2021'),
@@ -306,6 +307,15 @@ def _class_answers(section):
 
 
 # ============================================================================ student side
+_CODE = ('<code style="background:#F3EEE4;color:#9E1B34;padding:1px 6px;border-radius:4px;'
+         'font-family:Menlo,Consolas,monospace;font-size:14px;font-weight:700">')
+
+
+def _marked(text):
+    "Question text for the form: `backticks` become highlighted code."
+    return re.sub(r'`([^`]+)`', lambda m: _CODE + m.group(1) + '</code>', html.escape(text, quote=False))
+
+
 def _need_team():
     if _PRACTICE:
         return {'player': 'practice', 'name': 'Instructor (practice)', 'section': _PRACTICE['section'], 'team': _PRACTICE['team']}
@@ -339,7 +349,7 @@ def survey_form():
         picks[col] = widgets.Dropdown(options=[CHOOSE] + options, value=old.get(col) if old.get(col) in options else CHOOSE,
                                       layout=widgets.Layout(width='300px'))
         rows.append(widgets.HBox([widgets.HTML(f'<div style="font-family:sans-serif;font-size:14px;width:470px">'
-                                               f'<b>{i}.</b> {html.escape(text)}</div>'), picks[col]],
+                                               f'<b>{i}.</b> {_marked(text)}</div>'), picks[col]],
                                  layout=widgets.Layout(align_items='center', margin='3px 0')))
     send = widgets.Button(description='📤 Submit my answers', layout=widgets.Layout(width='220px', height='38px'),
                           style={'button_color': CHERRY, 'text_color': 'white', 'font_weight': 'bold'})
@@ -701,7 +711,7 @@ def survey_key(section):
                  '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:14px">')
     for col, text, options, _ in QUESTIONS:
         vals = np.array([a.get(col) for a in now], dtype=object)
-        parts.append(f'<div><div style="font-size:13px;font-weight:700;margin-bottom:3px">{html.escape(text)}</div>'
+        parts.append(f'<div><div style="font-size:13px;font-weight:700;margin-bottom:3px">{_marked(text)}</div>'
                      f'{_bars(vals, options, "#2E7D50" if ANSWERS.get(col) is None else "#4A78B0")}'
                      + (f'<div style="font-size:12px;color:#888">right answer: {html.escape(ANSWERS[col])}</div>' if col in ANSWERS else '')
                      + '</div>')
