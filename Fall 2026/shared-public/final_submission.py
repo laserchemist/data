@@ -566,7 +566,7 @@ _SLIDES_JS = r"""
 (function(){
   var s=[].slice.call(document.querySelectorAll('.slide')), i=0, n=document.getElementById('n');
   function fit(el){ var b=el.querySelector('.abs'); if(!b) return; var f=17; b.style.fontSize=f+'px';
-    while(b.scrollHeight>b.clientHeight && f>11){ f-=0.5; b.style.fontSize=f+'px'; } }
+    while(b.scrollHeight>b.clientHeight && f>9){ f-=0.5; b.style.fontSize=f+'px'; } }
   function show(k){ i=Math.max(0,Math.min(s.length-1,k)); s.forEach(function(e,j){ e.hidden=(j!==i); });
     fit(s[i]); n.textContent=(i+1)+' / '+s.length; location.hash='s'+(i+1); }
   document.addEventListener('keydown',function(e){
@@ -577,6 +577,7 @@ _SLIDES_JS = r"""
                                        else document.exitFullscreen(); } });
   document.getElementById('deck').addEventListener('click',function(e){ show(e.clientX>innerWidth/2? i+1 : i-1); });
   var h=parseInt((location.hash||'').replace('#s',''),10); show(isNaN(h)?0:h-1);
+  window.addEventListener('load',function(){ fit(s[i]); }); window.addEventListener('resize',function(){ fit(s[i]); });
 })();
 </script>"""
 
@@ -638,11 +639,11 @@ def finals_slideshow(section, semester=None, submitted_only=True, shuffle=False,
     h2{{font-size:3.6vh;line-height:1.15;margin:.5vh 0 .6vh}}
     .who{{font-size:1.8vh;color:#555}}
     .body{{flex:1;display:flex;gap:2.4vh;padding:1.8vh 2.4vh 2.4vh;min-height:0}}
-    figure{{flex:1.35;margin:0;background:#fff;border-radius:.8vh;padding:1.2vh;display:flex;flex-direction:column;min-width:0;min-height:0}}
+    figure{{flex:1.15;margin:0;background:#fff;border-radius:.8vh;padding:1.2vh;display:flex;flex-direction:column;min-width:0;min-height:0}}
     figure img{{flex:1;min-height:0;width:100%;object-fit:contain}}
     figcaption{{font-size:1.6vh;color:#444;margin-top:.8vh}}
     .nofig{{align-items:center;justify-content:center;color:#aaa;font-size:2.2vh}}
-    .abs{{flex:1;background:#fff;border-radius:.8vh;padding:1.6vh 2vh;overflow:hidden;line-height:1.5;font-size:17px;min-width:0}}
+    .abs{{flex:1;background:#fff;border-radius:.8vh;padding:1.6vh 2vh;overflow-y:auto;line-height:1.5;font-size:17px;min-width:0}}
     .lab{{font-size:1.5vh;text-transform:uppercase;letter-spacing:.08em;color:#999;font-weight:700;margin-bottom:.6vh}}
     .title-slide{{background:linear-gradient(135deg,#1A1226,#2D1B3D)}}
     .tbody{{flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 8vh}}
