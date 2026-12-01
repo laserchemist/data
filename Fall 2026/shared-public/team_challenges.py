@@ -21,6 +21,10 @@ State and bets live in .../challenges/pvalue_poker/<section>/ (state.json and be
     Instructor: poker_control('08')   poker_board('08')   poker_reset('08', confirm='08')
 
 team_scores('08') gives each team's one-line game summary, shown in small print on the team boards.
+
+🏆 challenge_summary('08'): one table for the class — every team's result in every challenge played in that class
+(Fix the Bug, P-value Poker, Survey Showdown and its conclusions), points by place, a prize for each challenge and the
+overall champion. Only the challenges the class played appear.
 """
 import os, glob, html, shutil, datetime, io, base64, functools
 
@@ -33,7 +37,7 @@ from class_games import _slug
 from class_games import _player, _live, _norm_section, WHEEL_COLORS, CHERRY, GOLD, MEDALS
 
 __all__ = ['bug_data', 'bug_check', 'bug_light', 'bug_board', 'bug_reset', 'BUGS',
-           'poker_hand', 'poker_data', 'poker_control', 'poker_board', 'poker_reset', 'team_scores']
+           'poker_hand', 'poker_data', 'poker_control', 'poker_board', 'poker_reset', 'team_scores', 'challenge_summary']
 
 BUGS = ['.num_rows', '.where', 'np.mean', 'Boolean', 'for loop', '.hist', 'Bootstrap']
 HIGH = 8.0             # the "high expression" cutoff in Bug 5
@@ -734,3 +738,116 @@ def poker_reset(section, confirm=''):
     for p in files:
         shutil.move(p, archive)
     print(f'Class {section}: P-value Poker cleared ({len(files)} files archived in {archive}).')
+
+
+# ============================================================================ 🏆 every challenge, one table, prizes
+PLACE_POINTS = [5, 3, 2]     # 1st, 2nd, 3rd in a challenge; every other team that took part gets 1
+
+
+def _ranked(entries):
+    "[(team, sort key, cell text)] best first -> {team: (place, points, cell)}; equal keys share the better place."
+    entries = sorted(entries, key=lambda e: e[1])
+    out = {}
+    for team, key, cell in entries:
+        place = next(i for i, e in enumerate(entries) if e[1] == key) + 1
+        out[team] = (place, PLACE_POINTS[place - 1] if place <= len(PLACE_POINTS) else 1, cell)
+    return out
+
+
+def _challenges(section):
+    "The challenges this class played: [{'name', 'prize', 'results': {team: (place, points, cell)}}]."
+    section = _norm_section(section)
+    games = []
+    bugs = [t for t in _team_progress(section) if t['n']]
+    if bugs:
+        game = _game(section)
+        games.append({'name': '🐛 Fix the Bug', 'prize': '🐛 Bug Squashers', 'results': _ranked(
+            [(t['team'], (-t['n'], t['reached']),
+              f'{t["n"]}/{len(BUGS)}' + (f' · {cg._since_go(t["done_at"], game)}' if t['done_at'] else '')) for t in bugs])})
+    poker = [x for x in _poker_totals(section) if x[2]]
+    if poker:
+        games.append({'name': '🃏 P-value Poker', 'prize': '🃏 Card Sharks', 'results': _ranked(
+            [(team, (-pts,), f'{pts} pt{"s" if pts != 1 else ""} · {n} round{"s" if n != 1 else ""}') for team, pts, n in poker])})
+    try:
+        import survey_showdown as ss
+    except Exception:
+        ss = None
+    if ss is not None:
+        race = [t for t in ss._team_progress(section) if t['n']]
+        if race:
+            game = ss._game(section)
+            games.append({'name': '📊 Survey Showdown', 'prize': '📊 Survey Sleuths', 'results': _ranked(
+                [(t['team'], (-t['n'], t['reached']),
+                  f'{t["n"]}/{len(ss.TESTS)}' + (f' · {cg._since_go(t["done_at"], game)}' if t['done_at'] else '')) for t in race])})
+        said = ss._conclusion_score(section) if ss._snapshot(section) else {}
+        if said:
+            games.append({'name': '📣 Conclusions', 'prize': '📣 Sharpest Conclusions', 'results': _ranked(
+                [(team, (-n, at), f'{n}/{len(ss.TESTS)} right') for team, (n, at, _) in said.items()])})
+    return games
+
+
+def _summary_html(section):
+    section = _norm_section(section)
+    cfg = get_section(section) or {'teams': []}
+    games = _challenges(section)
+    head = (f'<div style="background:linear-gradient(135deg,#1a1a2e 0%,#2d0a16 100%);padding:18px 24px;border-radius:12px;'
+            f'margin-bottom:14px"><div style="color:{GOLD};font-size:2em;font-weight:900;letter-spacing:2px">🏆 CHALLENGE CHAMPIONS'
+            f'<span style="float:right;color:#fff;font-size:.6em;margin-top:10px">Class {section}</span></div><div style="color:#ddd">'
+            f'{len(games)} challenge{"s" if len(games) != 1 else ""} played · in each one: 1st place {PLACE_POINTS[0]} points, '
+            f'2nd {PLACE_POINTS[1]}, 3rd {PLACE_POINTS[2]}, and 1 for every other team that took part</div></div>')
+    if not games:
+        return (f'<div style="font-family:system-ui,sans-serif">{head}<div style="color:#999;font-style:italic;padding:12px">'
+                f'No challenges played in class {section} yet.</div></div>')
+    teams = list(cfg['teams']) + sorted({t for g in games for t in g['results']} - set(cfg['teams']))
+    total = {t: sum(g['results'].get(t, (0, 0, ''))[1] for g in games) for t in teams}
+    order = sorted(teams, key=lambda t: (-total[t], t.lower()))
+    overall = _ranked([(t, (-total[t],), '') for t in teams if total[t]])
+    prizes = {t: [] for t in teams}
+    for g in games:
+        for t, (place, _, _) in g['results'].items():
+            if place == 1:
+                prizes[t].append(g['prize'])
+    champs = [t for t, (place, _, _) in overall.items() if place == 1]
+    for t in champs:
+        prizes[t].insert(0, '🏆 Overall Champion' + ('s (tie)' if len(champs) > 1 else ''))
+    th = 'padding:8px 10px;font-size:13px;color:#888;text-align:left;font-weight:700'
+    rows = ''
+    for t in order:
+        i = cfg['teams'].index(t) if t in cfg['teams'] else teams.index(t)
+        color = WHEEL_COLORS[i % len(WHEEL_COLORS)]
+        place = overall.get(t, (None,))[0]
+        rank = (MEDALS[place - 1] if place and place <= 3 else f'<span style="color:#999">{place}</span>' if place else '')
+        cells = ''
+        for g in games:
+            r = g['results'].get(t)
+            cells += (f'<td style="padding:8px 10px;font-size:14px;border-top:1px solid #F0EDE8">'
+                      + (f'<b>{_ordinal(r[0])}</b> <span style="color:#666">· {html.escape(r[2])}</span>'
+                         f'<div style="color:{CHERRY};font-weight:800;font-size:12px">+{r[1]}</div>' if r else
+                         '<span style="color:#ccc">—</span>') + '</td>')
+        rows += (f'<tr style="{"background:#FDF3D7" if t in champs else ""}">'
+                 f'<td style="padding:8px 10px;font-size:22px;text-align:center;border-top:1px solid #F0EDE8">{rank}</td>'
+                 f'<td style="padding:8px 10px;font-size:17px;font-weight:900;color:{color};border-top:1px solid #F0EDE8">{html.escape(t)}</td>'
+                 f'{cells}<td style="padding:8px 10px;font-size:24px;font-weight:900;text-align:center;border-top:1px solid #F0EDE8">'
+                 f'{total[t]}</td><td style="padding:8px 10px;font-size:14px;border-top:1px solid #F0EDE8">'
+                 f'{"<br>".join(html.escape(p) for p in prizes[t])}</td></tr>')
+    table = (f'<div style="background:#fff;border:1px solid #E0DDD6;border-radius:12px;overflow:hidden">'
+             f'<table style="width:100%;border-collapse:collapse"><tr><th style="{th}"></th><th style="{th}">Team</th>'
+             + ''.join(f'<th style="{th}">{html.escape(g["name"])}</th>' for g in games)
+             + f'<th style="{th};text-align:center">Points</th><th style="{th}">Prizes</th></tr>{rows}</table></div>')
+    strip = ''.join(
+        f'<div style="flex:1;min-width:170px;background:#fff;border:1px solid #E0DDD6;border-radius:10px;padding:10px;text-align:center">'
+        f'<div style="font-size:15px;font-weight:800">{html.escape(g["prize"])}</div><div style="font-size:12px;color:#888">'
+        f'{html.escape(g["name"][2:])}</div><div style="font-size:15px;color:#2E7D50;font-weight:700;margin-top:4px">'
+        f'{html.escape(", ".join(t for t, r in g["results"].items() if r[0] == 1))}</div></div>' for g in games)
+    banner = (f'<div style="background:#2E7D50;color:#fff;border-radius:12px;padding:14px 20px;margin-bottom:12px;font-size:24px;'
+              f'font-weight:900">🏆 {html.escape(" & ".join(champs))} · {total[champs[0]]} points</div>' if champs else '')
+    return (f'<div style="font-family:system-ui,sans-serif">{head}{banner}'
+            f'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">{strip}</div>{table}</div>')
+
+
+def challenge_summary(section, interval=15):
+    """Instructor: one table for the class — each team's place and points in every challenge played in the class,
+    the total, and the prizes: 🐛 Bug Squashers, 🃏 Card Sharks, 📊 Survey Sleuths, 📣 Sharpest Conclusions and the
+    🏆 Overall Champion. It updates live; its page file (challenge_summary_08.html) keeps the final table to show later."""
+    section = _norm_section(section)
+    _live(lambda: _summary_html(section), interval, f'Challenge champions · class {section}', f'challenge_summary_{section}.html')

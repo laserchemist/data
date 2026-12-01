@@ -10,8 +10,9 @@ with survey_history.csv (the Fall 2021 first-day survey and the Fall 2023 mid-se
 3. 🏁 The race. Six permutation tests (this class vs. Fall 2023 or Fall 2021). A test is done for the team as soon as
    any teammate has the right observed difference, p-value and decision. First team to finish all six wins.
 
-    Students:   survey_form()     survey = survey_data()     survey_check()
+    Students:   survey_form()     survey = survey_data()     survey_check()     survey_conclude()
     Instructor: survey_control('08')   survey_light('08')   survey_board('08')   survey_key('08')   survey_export()
+                survey_conclusions('08')   (each team's conclusion for each test; reveal=True marks them against the key)
                 survey_reset('08', confirm='08')
     Testing:    survey_practice('08') in the student notebook: no team needed, no start light, nothing saved
                 (answers stay in the notebook, check-ins are not written). Before the real survey closes, the data is
@@ -25,7 +26,7 @@ It runs by itself whenever the survey closes or survey_key runs from a folder th
 (master_roster.csv or class_NN.csv: the instructor's folder), so the export never lands where students work.
 
 Saved in /home/jovyan/shared-public/group_project/<TERM>/challenges/survey_showdown/<section>/
-    state.json   responses/<player>.json   snapshot.json   checkins/<player>.json
+    state.json   responses/<player>.json   snapshot.json   checkins/<player>.json   conclusions/<player>.json
 """
 import os, re, glob, html, json, shutil, datetime, io, base64, csv, functools
 
@@ -41,7 +42,7 @@ from class_games import _player, _live, _norm_section, WHEEL_COLORS, CHERRY, GOL
 
 __all__ = ['survey_form', 'survey_data', 'survey_check', 'THIS_TERM', 'TESTS', 'QUESTIONS',
            'survey_control', 'survey_light', 'survey_board', 'survey_key', 'survey_reset', 'survey_scores', 'survey_export',
-           'survey_practice']
+           'survey_practice', 'survey_conclude', 'survey_conclusions', 'team_conclusions', 'right_conclusion']
 
 
 def _term_label(term):
@@ -825,3 +826,198 @@ def _auto_export():
         return f'{os.path.basename(here)} and survey_history_with_{gp.TERM}.csv in this folder'
     except Exception:
         return ''
+
+
+# ============================================================================ 📣 conclusions
+MIN_WORDS = 3
+WORDS_LIMIT = 200
+
+
+def _choices(k):
+    "Test k's pulldown: [(label, code)]."
+    other = TESTS[k - 1]['other']
+    return [(f'{THIS_TERM} (our class) is statistically higher', 'now'),
+            ("Not statistically different (we can't reject the null hypothesis)", 'same'),
+            (f'{other} is statistically higher', 'then')]
+
+
+def _choice_label(k, code):
+    return dict((c, lab) for lab, c in _choices(k)).get(code, '')
+
+
+def right_conclusion(section, k):
+    "The conclusion the answer key supports for test k: 'now', 'same' or 'then'."
+    key = _key(section, k)
+    if key is None:
+        return None
+    if not key['reject']:
+        return 'same'
+    return 'now' if key['obs'] > 0 else 'then'
+
+
+def _load_conclusions(section):
+    return [r for r in (_read(p) for p in glob.glob(_path(section, 'conclusions', '*.json'))) if r and r.get('team')]
+
+
+def team_conclusions(section):
+    "team -> {test number: {'pick', 'words', 'by', 'at'}}: for each test, the newest conclusion any teammate saved."
+    section = _norm_section(section)
+    team_of = {m['player']: m['team'] for m in load_members(section)}
+    out = {}
+    for rec in _load_conclusions(section):
+        team = team_of.get(rec.get('player'), rec['team'])
+        mine = out.setdefault(team, {})
+        for k, c in (rec.get('tests') or {}).items():
+            if c.get('pick') and (k not in mine or c.get('at', '') > mine[k].get('at', '')):
+                mine[k] = dict(c, by=rec.get('name', '?'))
+    return {team: {int(k): v for k, v in tests.items()} for team, tests in out.items()}
+
+
+def _conclusion_score(section):
+    "team -> (correct conclusions, time of the newest one), for the teams that saved any."
+    out = {}
+    right = {k: right_conclusion(section, k) for k in range(1, len(TESTS) + 1)}
+    for team, tests in team_conclusions(section).items():
+        n = sum(1 for k, c in tests.items() if c['pick'] == right.get(k))
+        out[team] = (n, max(c.get('at', '') for c in tests.values()), len(tests))
+    return out
+
+
+def survey_conclude():
+    """Student: your team's conclusion for each test — a choice from the pulldown and a few words on why.
+    Any teammate can save; everyone on the team sees the newest one (click Refresh). Your instructor sees them all."""
+    import ipywidgets as widgets
+    from IPython.display import display
+    rec = _need_team()
+    if not rec:
+        return
+    section, team = rec['section'], rec['team']
+    if not _PRACTICE and not _snapshot(section):
+        _show(_box('🔒 The data is not out yet.', 'Conclusions open when your instructor closes the survey.'))
+        return
+    path = os.path.join(_folder(section, 'conclusions'), f'{_player()}.json') if not _PRACTICE else None
+    picks, words, notes, lines = {}, {}, {}, []
+    for k, t in enumerate(TESTS, start=1):
+        picks[k] = widgets.Dropdown(options=[(CHOOSE, '')] + _choices(k), layout=widgets.Layout(width='430px'))
+        words[k] = widgets.Text(placeholder='A few words: what did you find, and how do you know? (e.g. "p = 0.03, below 5%")',
+                                layout=widgets.Layout(width='430px'))
+        notes[k] = widgets.HTML()
+        lines.append(widgets.VBox([
+            widgets.HTML(f'<div style="font-family:sans-serif;font-size:14px;margin-top:8px"><b>Test {k}</b> · '
+                         f'{html.escape(t["question"])}</div>'),
+            widgets.HBox([picks[k], words[k]], layout=widgets.Layout(gap='8px', flex_flow='row wrap')), notes[k]]))
+    save = widgets.Button(description='📣 Save our conclusions', layout=widgets.Layout(width='230px', height='38px', flex='0 0 auto'),
+                          style={'button_color': CHERRY, 'text_color': 'white', 'font_weight': 'bold'})
+    again = widgets.Button(description='🔄 Refresh', layout=widgets.Layout(width='110px', height='38px', flex='0 0 auto'))
+    said = widgets.HTML()
+
+    def team_now():
+        if _PRACTICE:
+            return {k: dict(c, by='you (practice)') for k, c in (_PRACTICE.get('conclusions') or {}).items()}
+        return team_conclusions(section).get(team, {})
+
+    def refresh(_=None):
+        saved = team_now()
+        for k in picks:
+            c = saved.get(k)
+            if c:
+                picks[k].value, words[k].value = c['pick'], c.get('words', '')
+                notes[k].value = (f'<span style="font-family:sans-serif;font-size:12px;color:#2E7D50">✔ saved by '
+                                  f'{html.escape(c.get("by", "?"))} at {html.escape(c.get("at", "")[11:16])}</span>')
+            else:
+                notes[k].value = '<span style="font-family:sans-serif;font-size:12px;color:#999">not saved yet</span>'
+
+    def on_save(_):
+        ready, short = {}, []
+        for k in picks:
+            if not picks[k].value:
+                continue
+            text = ' '.join(words[k].value.split())[:WORDS_LIMIT]
+            if len(text.split()) < MIN_WORDS:
+                short.append(str(k))
+                continue
+            ready[k] = {'pick': picks[k].value, 'words': text, 'at': _now()}
+        if short:
+            said.value = (f'<b style="color:{CHERRY}">⚠️ Add a few words (at least {MIN_WORDS}) for Test {", ".join(short)}. '
+                          'Nothing was saved.</b>')
+            return
+        if not ready:
+            said.value = f'<b style="color:{CHERRY}">⚠️ Choose a conclusion for at least one test.</b>'
+            return
+        saved = team_now()
+        ready = {k: c for k, c in ready.items() if (saved.get(k) or {}).get('pick') != c['pick']
+                 or (saved.get(k) or {}).get('words') != c['words']}           # only what changed gets a new time
+        if _PRACTICE:
+            _PRACTICE.setdefault('conclusions', {}).update(ready)
+            said.value = '<b style="color:#B8860B">🧪 Practice: kept in this notebook only.</b>'
+        else:
+            old = _read(path) or {}
+            tests = dict(old.get('tests') or {})
+            tests.update({str(k): c for k, c in ready.items()})
+            _write(path, {'player': _player(), 'name': rec.get('name', ''), 'team': team, 'section': section,
+                          'tests': tests, 'updated': _now()})
+            said.value = (f'<b style="color:#2E7D50">✅ Saved {len(ready)} conclusion{"s" if len(ready) != 1 else ""} for '
+                          f'{html.escape(team)}.</b>' if ready else '<b style="color:#2E7D50">Nothing changed.</b>')
+        refresh()
+
+    save.on_click(on_save)
+    again.on_click(refresh)
+    refresh()
+    head = widgets.HTML(f'<div style="font-family:sans-serif;max-width:900px"><div style="background:linear-gradient(135deg,#1a1a2e,#2d0a16);'
+                        f'color:{GOLD};padding:10px 16px;border-radius:10px;font-weight:900;font-size:18px">📣 {html.escape(team)} · '
+                        f'our conclusions</div><div style="color:#555;margin:8px 0 0 0">For each test, choose what your p-value lets you '
+                        f'conclude at the 5% cutoff, and say why in a few words. Any teammate can save; the newest save counts for the '
+                        f'team. Your instructor sees every team\'s conclusions.</div></div>')
+    display(widgets.VBox([head] + lines + [widgets.HBox([save, again, said], layout=widgets.Layout(gap='10px', align_items='center',
+                                                                                                 margin='10px 0 0 0'))]))
+
+
+def _conclusions_html(section, reveal=False):
+    section = _norm_section(section)
+    cfg = get_section(section) or {'teams': []}
+    found = team_conclusions(section)
+    teams = list(cfg['teams']) + sorted(t for t in found if t not in cfg['teams'])
+    score = _conclusion_score(section) if reveal else {}
+    head = (f'<div style="background:linear-gradient(135deg,#1a1a2e 0%,#2d0a16 100%);padding:18px 24px;border-radius:12px;'
+            f'margin-bottom:14px"><div style="color:{GOLD};font-size:2em;font-weight:900;letter-spacing:2px">📣 OUR CONCLUSIONS'
+            f'<span style="float:right;color:#fff;font-size:.6em;margin-top:10px">Class {section}</span></div>'
+            f'<div style="color:#ddd">{sum(len(v) for v in found.values())} conclusions from {len(found)} team'
+            f'{"s" if len(found) != 1 else ""} · '
+            + ('✅ / ❌ against the answer key' if reveal else 'the answer key is hidden: survey_conclusions(section, reveal=True) shows it')
+            + '</div></div>')
+    if reveal and score:
+        chips = ''.join(f'<span style="display:inline-block;margin:3px 6px 0 0;padding:4px 12px;border-radius:14px;background:#F7F5F0;'
+                        f'font-size:14px"><b>{html.escape(t)}</b> {n}/{len(TESTS)} right</span>'
+                        for t, (n, _, _) in sorted(score.items(), key=lambda kv: (-kv[1][0], kv[1][1])))
+        head += f'<div style="margin-bottom:10px">{chips}</div>'
+    body = ''
+    for k, t in enumerate(TESTS, start=1):
+        right = right_conclusion(section, k) if reveal else None
+        key = _key(section, k) if reveal else None
+        rows = ''
+        for i, team in enumerate(teams):
+            color = WHEEL_COLORS[cfg['teams'].index(team) % len(WHEEL_COLORS)] if team in cfg['teams'] else WHEEL_COLORS[i % len(WHEEL_COLORS)]
+            c = found.get(team, {}).get(k)
+            mark = ('' if not (reveal and c) else '✅ ' if c['pick'] == right else '❌ ')
+            pick = (f'{mark}<b>{html.escape(_choice_label(k, c["pick"]))}</b>' if c else '<span style="color:#bbb">—</span>')
+            why = (f'“{html.escape(c.get("words", ""))}” <span style="color:#999;font-size:11px">· {html.escape(c.get("by", ""))}</span>'
+                   if c else '')
+            rows += (f'<tr style="border-top:1px solid #F0EDE8"><td style="padding:5px 10px;font-weight:800;color:{color};'
+                     f'white-space:nowrap">{html.escape(team)}</td><td style="padding:5px 10px;font-size:14px">{pick}</td>'
+                     f'<td style="padding:5px 10px;font-size:13px;color:#444">{why}</td></tr>')
+        answer = (f'<div style="font-size:13px;color:#2E7D50;margin-top:2px">🔑 {html.escape(_choice_label(k, right))} · '
+                  f'obs = {key["obs"]:.3f}, p ≈ {key["p"]:.3f}</div>' if reveal and key else '')
+        body += (f'<div style="background:#fff;border:1px solid #E0DDD6;border-radius:12px;padding:10px 14px;margin-bottom:12px">'
+                 f'<div style="font-size:17px;font-weight:900;color:{CHERRY}">Test {k} · {html.escape(t["question"])}</div>{answer}'
+                 f'<table style="width:100%;border-collapse:collapse;margin-top:6px;table-layout:fixed">'
+                 f'<colgroup><col style="width:20%"><col style="width:42%"><col style="width:38%"></colgroup>{rows}</table></div>')
+    return f'<div style="font-family:system-ui,sans-serif">{head}{body}</div>'
+
+
+def survey_conclusions(section, reveal=False, interval=10):
+    """Instructor: every team's conclusion for every test, with their few words, live.
+    reveal=True marks each one ✅ / ❌ against the answer key and shows the key (for the debrief)."""
+    section = _norm_section(section)
+    _folder(section, 'conclusions')
+    _live(lambda: _conclusions_html(section, reveal), interval, f'Survey Showdown conclusions · class {section}',
+          f'survey_showdown_{section}_conclusions{"_key" if reveal else ""}.html')
