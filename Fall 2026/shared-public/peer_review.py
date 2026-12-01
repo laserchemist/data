@@ -19,6 +19,8 @@ Instructor (dashboard):  reviews_board('08')                    speaking order, 
                          close_reviews('08')                    stop all rating (results stay visible to each team)
                          review_comments('08')                  every comment, with the rater's name
                          save_reviews('08')                     two CSVs: team averages, and every rating (participation)
+                         canvas_reviews('08')                   the composite rating as a group grade, for Canvas import
+                         peer_review(section='08', team='JAWN') preview the student page as JAWN sees it (nothing saved)
 """
 import os, glob, csv, html, datetime
 
@@ -31,7 +33,7 @@ from class_games import _slug, WHEEL_COLORS, CHERRY, GOLD
 import final_submission as fs
 
 __all__ = ['peer_review', 'reviews_board', 'open_reviews', 'close_reviews', 'review_comments', 'save_reviews',
-           'CRITERIA']
+           'canvas_reviews', 'CRITERIA']
 
 CRITERIA = [('presentation', 'Presentation quality'), ('slides', 'Slide quality'), ('background', 'Background'),
             ('stats', 'Statistical analysis'), ('conclusions', 'Conclusions')]
@@ -189,17 +191,38 @@ def _results_html(section, team, color, comments=True, names=False):
 
 
 # ============================================================================ students
-def peer_review():
+def peer_review(section=None, team=None):
     """Student: rate the other teams' final presentations (0–10 on five characteristics, plus an optional comment for
-    that team), and see your own team's results. Run it again, or click Refresh, to see new ratings."""
-    rec = gp._need_team()
-    if not rec:
-        return
+    that team), and see your own team's results. Run it again, or click Refresh, to see new ratings.
+
+    Instructor preview: peer_review(section='08', team='JAWN') shows the page exactly as a JAWN student sees it, with
+    the real titles, figures, abstracts and results. Every button works, but nothing is saved, and every team can be
+    tried whether or not its ratings are open. team left out = the first team in speaking order."""
+    preview = section is not None
+    if preview:
+        section = _norm_section(section)
+        names = [t for t, _, _ in _order(section)]
+        if not names:
+            print(f'Class {section} has no teams with members yet.')
+            return
+        if team is not None and team not in names:
+            print(f'No team {team!r} in class {section}: {", ".join(names)}')
+            return
+        rec = {'section': section, 'team': team or names[0], 'player': '__instructor_preview__', 'name': 'Instructor'}
+    else:
+        rec = gp._need_team()
+        if not rec:
+            return
     section, my_team, player = rec['section'], rec['team'], rec['player']
+    is_open_for = (lambda t: True) if preview else (lambda t: _open_for(section, t))
     order = _order(section)
     color = {t: c for t, _, c in order}
     others = [(t, w, c) for t, w, c in order if t != my_team]
 
+    if preview:
+        _show(_box(f'👀 Instructor preview: what a {html.escape(my_team)} student sees in class {section}',
+                   'Real titles, figures, abstracts and results. Every team can be tried, open or not; nothing you click is saved. '
+                   f'Another team: peer_review(section={section!r}, team=...).', GOLD))
     _show(f'<div style="font-family:system-ui,sans-serif;background:linear-gradient(135deg,#1A1226,#2D1B3D);'
           f'border-left:6px solid {CHERRY};border-radius:10px;padding:14px 20px;max-width:1000px">'
           f'<div style="color:{GOLD};font-size:22px;font-weight:800">⭐ Peer ratings · class {section}</div>'
@@ -222,7 +245,7 @@ def peer_review():
 
     # ── rate the others
     def label(i, t, w):
-        done = ' ✅ rated' if _mine(section, t, player) else ('' if _open_for(section, t) else ' (not open yet)')
+        done = ' ✅ rated' if _mine(section, t, player) else ('' if is_open_for(t) else ' (not open yet)')
         return f'{i + 1} · {w + " · " if w else ""}{t}{done}'
     pick = widgets.Dropdown(options=[(label(i, t, w), t) for i, (t, w, _) in enumerate(others)],
                             description='Team:', layout=widgets.Layout(width='520px'))
@@ -249,7 +272,7 @@ def peer_review():
             v = (prev or {}).get('ratings', {}).get(key)
             sliders[key].value = int(v) if v is not None else None
         comment.value = (prev or {}).get('comment', '')
-        is_open = _open_for(section, t)
+        is_open = is_open_for(t)
         for wdg in list(sliders.values()) + [comment, save]:
             wdg.disabled = not is_open
         if prev:
@@ -261,13 +284,17 @@ def peer_review():
 
     def on_save(_):
         t = pick.value
-        if not _open_for(section, t):
+        if not is_open_for(t):
             status.value = '<span style="color:#9E1B34">Ratings for this team are closed.</span>'
             return
         unset = [lab for key, lab in CRITERIA if sliders[key].value is None]
         if unset:
             status.value = (f'<span style="color:#9E1B34">Not saved: choose a score from 0 to 10 for '
                             f'{", ".join(unset)}.</span>')
+            return
+        if preview:
+            status.value = (f'<span style="color:#2E7D50">✅ A student would see: “Saved your rating of {html.escape(t)}.” '
+                            f'(Preview: nothing was saved.)</span>')
             return
         text = comment.value.strip()[:COMMENT_LIMIT]
         _write(os.path.join(_team_dir(section, t), f'{player}.json'),
@@ -389,3 +416,69 @@ def save_reviews(section):
     print(f'💾 Saved {p1} (team averages) and {p2} ({len(every)} ratings, with names: for participation).')
     print('   🔒 The ratings file holds names and comments: keep it off GitHub.')
     return p1, p2
+
+
+# ============================================================================ Canvas: the composite rating as a group grade
+def canvas_reviews(section, points=10, assignment='Group Project Peer Rating', min_ratings=3, decimals=1,
+                   no_team='', roster=None):
+    """Instructor: write canvas_group_project_peer_rating_<section>.csv for Grades → Import in Canvas. Every roster
+    student on a team gets the team's composite rating: the average of its five characteristic averages (0–10),
+    scaled to `points`. Same matching to the roster as canvas_proposals (hub login, then name).
+
+    points        the assignment's points possible (10 = the composite as is; 20 doubles it)
+    min_ratings   a team with fewer ratings than this gets a blank (Canvas unchanged) and is flagged
+    assignment    the Canvas column name; copy it exactly from a gradebook export to update an existing column,
+                  e.g. 'Group Project Peer Rating (123456)'
+    no_team       score for roster students on no team ('' = leave blank in Canvas; or 0)"""
+    section = _norm_section(section)
+    order = _order(section)
+    if not order:
+        print(f'Class {section} has no teams yet.')
+        return
+    team = {}
+    for t, when, c in order:
+        s = _summary(_ratings(section, t))
+        score = ('' if s['overall'] is None or s['n'] < min_ratings
+                 else round(s['overall'] / 10 * points, decimals))
+        team[t] = {'when': when, 'color': c, 'n': s['n'], 'overall': s['overall'], 'score': score}
+    r = gp._roster_match(section, roster)
+    if r is None:
+        return
+    rows = [[st['full'], st['login'], st['sections'] or section, team.get(m['team'], {}).get('score', ''), m['team']]
+            for st, m, how in r['on']]
+    rows += [[st['full'], st['login'], st['sections'] or section, no_team, '(no team)'] for st in r['missing']]
+    rows.sort(key=lambda x: (x[4] == '(no team)', x[4].lower(), x[0].lower()))
+    path = f'canvas_group_project_peer_rating_{section}.csv'
+    with open(path, 'w', newline='', encoding='utf-8') as f:
+        w = csv.writer(f)
+        w.writerow(['Student', 'SIS Login ID', 'Section', assignment])
+        w.writerows([row[:4] for row in rows])
+
+    on_team = {}
+    for st, m, _ in r['on']:
+        on_team[m['team']] = on_team.get(m['team'], 0) + 1
+    body = ''.join(
+        f'<tr><td style="padding:5px 10px;color:{CHERRY};font-weight:700;white-space:nowrap">{html.escape(v["when"]) or "—"}</td>'
+        f'<td style="padding:5px 10px;border-left:5px solid {v["color"]}"><b>{html.escape(t)}</b></td>'
+        f'<td style="padding:5px 10px;text-align:center">{v["n"]}</td>'
+        f'<td style="padding:5px 10px;text-align:center">{_fmt(v["overall"])}</td>'
+        f'<td style="padding:5px 10px;text-align:center;font-size:16px"><b>{v["score"] if v["score"] != "" else "blank"}</b></td>'
+        f'<td style="padding:5px 10px;text-align:center">{on_team.get(t, 0)}</td></tr>' for t, v in team.items())
+    _show(f'<div style="font-family:system-ui,sans-serif;max-width:860px"><div style="font-size:15px;margin:4px 0 8px">'
+          f'⭐ Peer-rating grades · class {section} · column <b>{html.escape(assignment)}</b><br>'
+          f'<span style="color:#555;font-size:13px">Composite = average of the five characteristics (0–10) × {points}/10 · '
+          f'blank if fewer than {min_ratings} ratings</span></div>'
+          f'<table style="border-collapse:collapse;font-size:14px;width:100%"><tr style="background:#F2F0EC">'
+          f'<th style="text-align:left;padding:5px 10px">Talk</th><th style="text-align:left;padding:5px 10px">Team</th>'
+          f'<th>Ratings</th><th>Composite /10</th><th>Points /{points}</th><th>Students</th></tr>{body}</table></div>')
+    thin = [t for t, v in team.items() if v['score'] == '']
+    print(f'💾 Saved {path}: {len(r["on"])} students on teams'
+          + (f', {len(r["missing"])} on no team ({"left blank" if no_team == "" else no_team})' if r['missing'] else '') + '.')
+    if thin:
+        print(f'   ⚠️ Left blank (fewer than {min_ratings} rating{"s" if min_ratings != 1 else ""}): {", ".join(thin)}.'
+              + (' Wait for more ratings, or lower min_ratings.' if min_ratings > 1 else ''))
+    if r['review']:
+        print(f'   ⚠️ {len(r["review"])} team member(s) not matched to the roster: match them in roster_review({section!r}).')
+    print('   In Canvas: Grades → Import → choose the file → check the preview → Upload Data. '
+          '🔒 It holds names and logins: keep it off GitHub.')
+    return path
