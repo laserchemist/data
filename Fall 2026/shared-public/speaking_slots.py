@@ -55,11 +55,15 @@ def _archive(section):
 
 # ============================================================================ time slots
 def _clock(t):
-    "'9:30', '17:30', '5:30 PM' -> datetime on a dummy day."
+    """'9:30', '17:30', '5:30 PM' -> datetime on a dummy day. With no AM/PM, 1:00–7:59 is read as afternoon
+    (no class starts at 3:30 in the morning): '3:30' is 3:30 PM, '9:30' is 9:30 AM."""
     t = str(t).strip().upper().replace('.', '')
     for fmt in ('%H:%M', '%I:%M %p', '%I:%M%p', '%I %p', '%I%p'):
         try:
-            return datetime.datetime.strptime(t, fmt)
+            d = datetime.datetime.strptime(t, fmt)
+            if fmt == '%H:%M' and 1 <= d.hour <= 7:
+                d += datetime.timedelta(hours=12)
+            return d
         except ValueError:
             pass
     raise ValueError(f"start={t!r}: use a time like '9:30', '17:30' or '5:30 PM'")
@@ -247,7 +251,24 @@ def speaking_wheel(section, start='9:30', duration=80, setup=5, wrap_up=5, minut
     section = _norm_section(section)
     saved = load_schedule(section)
     if saved and not redraw:
-        # the slots are saved: the wheel spins again and every team lands on the slot it already has
+        # the slots are saved: the wheel spins again and every team lands on the slot it already has.
+        # New times (start, length, setup, wrap-up, minutes or date)? Keep the order and re-time it.
+        timing = {'start': str(start), 'duration': duration, 'setup': setup, 'wrap_up': wrap_up, 'date': date}
+        old = {k: saved.get(k) for k in timing}
+        changed = (any(str(old[k]) != str(v) for k, v in timing.items() if k != 'date' or v)
+                   or (minutes is not None and minutes != saved.get('minutes')))
+        if changed:
+            labels, each, warn = _slot_labels(len(saved['slots']), start, duration, setup, wrap_up, minutes)
+            _archive(section)
+            saved.update(timing, minutes=each, slots=labels, retimed_at=gp._now())
+            if not date:
+                saved['date'] = old['date'] or ''
+            for o in saved['order']:
+                o['time'] = labels[o['slot']]
+            gp._write(_path(section), saved)
+            _page(saved)
+            print(f'Class {section}: same speaking order, new times: {labels[0]} to {labels[-1]} ({each} min each).'
+                  + (f'\n⚠️ {warn}' if warn else ''))
         _show_wheel(saved)
         print(f'Class {section}: spinning to the saved slots (drawn {saved.get("drawn_at", "")[:16].replace("T", " ")}); '
               f'nothing changes. The table: speaking_schedule({section!r}). A new draw: '
