@@ -11,7 +11,7 @@ at a time, for the class to watch. To draw again: redraw=True (the old schedule 
 Instructor:  speaking_wheel('08', start='9:30')                          8 teams in an 80-minute class at 9:30
              speaking_wheel('08', start='17:30', duration=80, minutes=9) 9-minute talks (None = share the time equally)
              speaking_wheel('08', start='9:30', date='Wed Dec 9')        the day, shown on the schedule page
-             speaking_wheel('08', replay=True)                           spin again to the SAME saved slots
+             speaking_wheel('08')  (again)                               spins again to the SAME saved slots
              speaking_wheel('08', start='9:30', redraw=True)             a new draw (the old one is archived)
              speaking_wheel('08', start='9:30', fixed={'JAWN': 1})       JAWN goes 1st; everyone else is drawn
              speaking_wheel('08', start='9:30', fixed={'JAWN': 1, 'Data Owls': -1})   ... and Data Owls goes last
@@ -247,14 +247,11 @@ def speaking_wheel(section, start='9:30', duration=80, setup=5, wrap_up=5, minut
     section = _norm_section(section)
     saved = load_schedule(section)
     if saved and not redraw:
-        if replay:
-            _show_wheel(saved)
-            print('Replaying the saved draw: every team lands on the slot it already has.')
-        else:
-            speaking_schedule(section)
-            print(f'Class {section} already has its speaking slots (drawn {saved.get("drawn_at", "")[:16].replace("T", " ")}). '
-                  f'To spin them again for the class: speaking_wheel({section!r}, replay=True). '
-                  f'A new draw: speaking_wheel({section!r}, start=..., redraw=True).')
+        # the slots are saved: the wheel spins again and every team lands on the slot it already has
+        _show_wheel(saved)
+        print(f'Class {section}: spinning to the saved slots (drawn {saved.get("drawn_at", "")[:16].replace("T", " ")}); '
+              f'nothing changes. The table: speaking_schedule({section!r}). A new draw: '
+              f'speaking_wheel({section!r}, start=..., redraw=True).')
         return
     names = list(teams) if teams else _teams(section)
     if not names:
@@ -375,15 +372,15 @@ def speaking_schedule(section):
         print(f'Class {section} has no speaking slots yet: speaking_wheel({section!r}, start=...) draws them.')
         return
     colors = (SLOT_COLORS * 4)[:len(sched['slots'])]
-    rows = ''.join(f'<tr><td style="padding:5px 12px;text-align:center;color:#888">{i + 1}</td>'
-                   f'<td style="padding:5px 12px;font-weight:700;color:{colors[o["slot"]]};white-space:nowrap">{html.escape(o["time"])}</td>'
-                   f'<td style="padding:5px 12px;font-weight:700">{html.escape(o["team"])}</td></tr>'
+    rows = ''.join(f'<tr><td style="padding:5px 12px;text-align:center;color:#888;width:40px">{i + 1}</td>'
+                   f'<td style="padding:5px 12px;text-align:left;font-weight:700;color:{colors[o["slot"]]};white-space:nowrap">{html.escape(o["time"])}</td>'
+                   f'<td style="padding:5px 12px;text-align:left;font-weight:700">{html.escape(o["team"])}</td></tr>'
                    for i, o in enumerate(_sorted(sched)))
     day = f' · {html.escape(sched["date"])}' if sched.get('date') else ''
     gp._show(f'<div style="font-family:system-ui,sans-serif;max-width:640px"><div style="font-size:15px;margin:4px 0 8px">'
              f'🎤 Speaking order · class {section}{day} · {sched["minutes"]} min per team</div>'
-             f'<table style="border-collapse:collapse;font-size:15px;width:100%"><tr style="background:#F2F0EC">'
-             f'<th>#</th><th style="text-align:left;padding:5px 12px">Time</th><th style="text-align:left;padding:5px 12px">Team</th></tr>'
+             f'<table style="border-collapse:collapse;font-size:15px;width:auto;min-width:420px"><tr style="background:#F2F0EC">'
+             f'<th style="padding:5px 12px;text-align:center">#</th><th style="text-align:left;padding:5px 12px">Time</th><th style="text-align:left;padding:5px 12px">Team</th></tr>'
              f'{rows}</table></div>')
     print(f'Projector page: {_page(sched)} (right-click → Open in New Browser Tab).')
 
