@@ -838,21 +838,64 @@ def _meetings_json_url():
     return url
 
 
+MEETINGS_JSON_CACHE = os.path.expanduser("~/.meetings_json_cache")
+_JSON_STATUS = ""
+_BROWSER_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+               "Chrome/124.0 Safari/537.36")
+
+
+def _download_json_with_retries(url, tries=3):
+    """GET the share link (cookie-aware, retried on throttling/5xx). Returns (parsed, raw_bytes).
+    Errors name the HTTP status but never the link."""
+    import http.cookiejar, urllib.request, urllib.error, time
+    last = "unknown error"
+    for attempt in range(tries):
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        opener.addheaders = [("User-Agent", _BROWSER_UA), ("Accept", "application/json,text/plain,*/*")]
+        retry = True
+        try:
+            with opener.open(url, timeout=90) as r:
+                raw = r.read()
+            return json.loads(raw.decode("utf-8-sig")), raw
+        except urllib.error.HTTPError as e:
+            last = f"HTTP {e.code}"
+            retry = e.code in (429, 500, 502, 503, 504)
+        except ValueError:
+            last, retry = "not JSON (sign-in page, or the file is empty)", False
+        except Exception as e:
+            last = type(e).__name__
+        if not retry or attempt == tries - 1:
+            break
+        time.sleep(2 * (attempt + 1))
+    raise RuntimeError(last) from None
+
+
 def _values_from_meetings_json(url):
     """Download meetings.json and return it as a cell grid (header row + rows), like a Sheet."""
     import http.cookiejar, urllib.request
     from datetime import datetime, timedelta
     if re.search(r"(sharepoint\.com|1drv\.ms|onedrive\.live\.com)", url, re.I) and "download=1" not in url:
         url += ("&" if "?" in url else "?") + "download=1"
-    # SharePoint "Anyone" links bounce through a guest page that sets a cookie
-    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-    opener.addheaders = [("User-Agent", "Mozilla/5.0 (instructor-dashboard)")]
+    global _JSON_STATUS
     try:
-        with opener.open(url, timeout=90) as r:
-            obj = json.loads(r.read().decode("utf-8-sig"))
-    except Exception as e:      # not chained: the traceback must not expose the secret link
-        raise RuntimeError(f"meetings.json could not be read ({type(e).__name__}) - check the share "
-                           "link is 'Anyone with the link can view'") from None
+        obj, raw = _download_json_with_retries(url)
+        try:                                   # keep the last good copy (private) for hiccups
+            fd = os.open(MEETINGS_JSON_CACHE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "wb") as f:
+                f.write(raw)
+        except OSError:
+            pass
+        _JSON_STATUS = ""
+    except RuntimeError as e:
+        if os.path.exists(MEETINGS_JSON_CACHE):
+            when = datetime.fromtimestamp(os.path.getmtime(MEETINGS_JSON_CACHE)).strftime("%b %d %I:%M %p")
+            with open(MEETINGS_JSON_CACHE, "rb") as f:
+                obj = json.loads(f.read().decode("utf-8-sig"))
+            _JSON_STATUS = (f"⚠️  meetings.json could not be read ({e}) — showing the last good copy "
+                            f"saved {when}. Refresh again; if it keeps failing, check the share link.")
+        else:
+            raise RuntimeError(f"meetings.json could not be read ({e}) - check the share link is "
+                               "'Anyone with the link can view'") from None
     if isinstance(obj, dict):
         obj = obj.get("value", obj.get("rows", []))
     if not isinstance(obj, list):
@@ -903,6 +946,8 @@ def load_office_visits(sheet_id=None, creds_path=None, rosters_dir=None, csv_pat
             if json_url:
                 values = _values_from_meetings_json(json_url)
                 messages.append("ℹ️  Office visits source: meetings.json (Power Automate)")
+                if _JSON_STATUS:
+                    messages.append(_JSON_STATUS)
             else:
                 import gspread
                 gc = gspread.service_account(filename=creds_path)
