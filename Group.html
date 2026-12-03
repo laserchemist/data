@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Group Project · Elements of Data Science</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="apple-touch-icon" sizes="180x180" href="favicon-180.png">
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      --cherry: #A41E35;
+      --cherry-dark: #7A1626;
+      --black: #222222;
+      --silver: #A7A8AA;
+      --silver-light: #E7E7E8;
+      --white: #FFFFFF;
+    }
+    html { -webkit-text-size-adjust: 100%; overflow-x: hidden; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      max-width: 960px; width: 100%; margin: 0 auto; padding: 24px 20px 48px;
+      line-height: 1.5; background: var(--white); color: var(--black); overflow-x: hidden;
+    }
+    a { color: inherit; }
+    hr { border: none; border-top: 1px solid var(--silver-light); margin: 24px 0; }
+    h2 { color: var(--cherry-dark); margin-bottom: 2px; }
+    .sub { color: var(--silver); font-size: 0.9em; margin: 0 0 6px; }
+    .nav-tabs { margin: 4px 0 20px; }
+    .nav-tab {
+      display: inline-block; padding: 8px 18px; margin: 4px 6px 4px 0; border-radius: 999px;
+      font-weight: 700; font-size: 0.95em; text-decoration: none; border: 1px solid var(--silver);
+    }
+    .nav-tab.active { background: var(--cherry); color: var(--white); }
+    .nav-tab.inactive { background: transparent; color: var(--silver-light); }
+    .lab-grid { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+    .lab-btn {
+      flex: 1 1 165px; max-width: 265px; min-width: 0; width: 100%;
+      background: var(--cherry); color: var(--white); border-radius: 7px; padding: 10px 14px;
+      box-shadow: 2px 2px 4px rgba(0,0,0,0.35); border: 1px solid var(--silver);
+      text-decoration: none; display: block;
+    }
+    .lab-btn:hover { background: var(--cherry-dark); }
+    .lab-btn .lab-title { font-size: 0.92em; font-weight: 700; }
+    .lab-btn .lab-desc { font-size: 0.75em; opacity: 0.92; }
+    .steps { color: var(--silver-light); font-size: 0.92em; padding-left: 1.3em; margin: 6px 0 0; }
+    .steps li { margin: 3px 0; }
+    @media (max-width: 320px) { .lab-btn { flex-basis: 100%; } }
+  </style>
+</head>
+<body>
+<div style="background:var(--black);color:var(--white);padding:24px 28px;border-radius:12px;box-shadow:0 4px 20px rgba(0,0,0,0.25);">
+<div style="background:linear-gradient(135deg,var(--cherry-dark),var(--cherry));border-radius:14px;padding:28px 32px;margin-bottom:18px;box-shadow:0 4px 24px rgba(164,30,53,0.35);border:1px solid var(--silver);">
+  <img src="Temple_flag_morn.png" alt="Temple University" style="width:140px;float:right;margin:0 0 8px 16px;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,0.4);"/>
+  <span style="font-size:2.2em;font-weight:900;color:var(--white);display:block;line-height:1.2;">🤝 Group Project</span>
+  <span style="color:var(--silver-light);font-size:1.15em;font-weight:600;text-shadow:0 1px 4px rgba(0,0,0,0.5);">Elements of Data Science · from team spin to final presentation</span>
+</div>
+
+<div class="nav-tabs">
+  <a class="nav-tab inactive" href="./index.html">🏠 Labs</a>
+  <a class="nav-tab active" href="./Group.html">🤝 Group Project</a>
+  <a class="nav-tab inactive" href="./Honors.html">🎓 Honors</a>
+  <a class="nav-tab inactive" href="https://laserchemist.github.io/EDS_ppl/" target="_blank">👥 Course Staff &amp; Calendar</a>
+</div>
+
+<p><em>Click any button to open the notebook on the hub. Each one pulls the newest copy without touching your saved work.</em></p>
+<ol class="steps">
+  <li>Spin onto a team in the <b>Team Dashboard</b>, choose your role and your data set.</li>
+  <li>Write your <b>Proposal</b> together.</li>
+  <li>Compete in the three <b>Team Competitions</b> when your instructor opens them.</li>
+  <li>Hand in your <b>Final Submission</b>: title, abstract and key figure.</li>
+  <li>Present, rate the other teams in <b>Peer Review</b>, then open your <b>Team Summary</b>.</li>
+</ol>
+
+<hr style="border-top:1px solid var(--silver);">
+<h2 style="color:var(--silver-light);">🚀 Get Started</h2>
+<p class="sub">Spin onto a team, pick your data set, and see the example project.</p>
+<div class="lab-grid">
+<a class="lab-btn" href="https://temple.2i2c.cloud/hub/user-redirect/git-pull?repo=https%3A%2F%2Fgithub.com%2Flaserchemist%2Fdata&amp;urlpath=lab%2Ftree%2Fdata%2FFall%202026%2FGroup-project%2FGroupProject_Teams.ipynb&amp;branch=main" target="_blank"><span class="lab-title">📋 Team Dashboard</span><br><span class="lab-desc">Spin onto a team · roles · data set · team messages</span></a>
+<a class="lab-btn" href="https://temple.2i2c.cloud/hub/user-redirect/git-pull?repo=https%3A%2F%2Fgithub.com%2Flaserchemist%2Fdata&amp;urlpath=lab%2Ftree%2Fdata%2FFall%202026%2FGroup-project%2FGroup_Project_Datasets.ipynb&amp;branch=main" target="_blank"><span class="lab-title">🗂️ Data Sets</span><br><span class="lab-desc">Group Project Data Sets</span></a>
+<a class="lab-btn" href="https://raw.githubusercontent.com/laserchemist/data/main/Fall%202026/Group-project/Group_Project_Description.pdf" target="_blank"><span class="lab-title">📄 Guidelines</span><br><span class="lab-desc">Group Project Guidelines</span></a>
+<a class="lab-btn" href="https://temple.2i2c.cloud/hub/user-redirect/git-pull?repo=https%3A%2F%2Fgithub.com%2Flaserchemist%2Fdata&amp;urlpath=lab%2Ftree%2Fdata%2FFall%202026%2FGroup-project%2Fexample_group_project-indego_bikes%2FIndego.ipynb&amp;branch=main" target="_blank"><span class="lab-title">🚲 Example Project</span><br><span class="lab-desc">Indego Bike Share Analysis</span></a>
+</div>
+<hr style="border-top:1px solid var(--silver);">
+<h2 style="color:var(--silver-light);">🏆 Team Competitions</h2>
+<p class="sub">Your instructor starts each one in class; any teammate can score for the team.</p>
+<div class="lab-grid">
+<a class="lab-btn" href="https://temple.2i2c.cloud/hub/user-redirect/git-pull?repo=https%3A%2F%2Fgithub.com%2Flaserchemist%2Fdata&amp;urlpath=lab%2Ftree%2Fdata%2FFall%202026%2FGroup-project%2FGroupProject_FixTheBug.ipynb&amp;branch=main" target="_blank"><span class="lab-title">🐛 Fix the Bug</span><br><span class="lab-desc">Find and fix the broken code, fastest team wins</span></a>
+<a class="lab-btn" href="https://temple.2i2c.cloud/hub/user-redirect/git-pull?repo=https%3A%2F%2Fgithub.com%2Flaserchemist%2Fdata&amp;urlpath=lab%2Ftree%2Fdata%2FFall%202026%2FGroup-project%2FGroupProject_PvaluePoker.ipynb&amp;branch=main" target="_blank"><span class="lab-title">🃏 P-value Poker</span><br><span class="lab-desc">Bet on the p-value, round by round</span></a>
+<a class="lab-btn" href="https://temple.2i2c.cloud/hub/user-redirect/git-pull?repo=https%3A%2F%2Fgithub.com%2Flaserchemist%2Fdata&amp;urlpath=lab%2Ftree%2Fdata%2FFall%202026%2FGroup-project%2FGroupProject_SurveyShowdown.ipynb&amp;branch=main" target="_blank"><span class="lab-title">📊 Survey Showdown</span><br><span class="lab-desc">Survey the class, then race six permutation tests</span></a>
+</div>
+<hr style="border-top:1px solid var(--silver);">
+<h2 style="color:var(--silver-light);">📝 Write It Up</h2>
+<p class="sub">One proposal and one final submission per team; any teammate can edit.</p>
+<div class="lab-grid">
+<a class="lab-btn" href="https://temple.2i2c.cloud/hub/user-redirect/git-pull?repo=https%3A%2F%2Fgithub.com%2Flaserchemist%2Fdata&amp;urlpath=lab%2Ftree%2Fdata%2FFall%202026%2FGroup-project%2FGroupProject_Proposal.ipynb&amp;branch=main" target="_blank"><span class="lab-title">📝 Proposal</span><br><span class="lab-desc">Research question, plan, data sources & methods</span></a>
+<a class="lab-btn" href="https://temple.2i2c.cloud/hub/user-redirect/git-pull?repo=https%3A%2F%2Fgithub.com%2Flaserchemist%2Fdata&amp;urlpath=lab%2Ftree%2Fdata%2FFall%202026%2FGroup-project%2FGroupProject_Final.ipynb&amp;branch=main" target="_blank"><span class="lab-title">🏁 Final Submission</span><br><span class="lab-desc">Title · abstract (≤ 250 words) · key figure from your code</span></a>
+</div>
+<hr style="border-top:1px solid var(--silver);">
+<h2 style="color:var(--silver-light);">🎤 Presentations</h2>
+<p class="sub">After the talks: rate the other teams, then see everything your team earned.</p>
+<div class="lab-grid">
+<a class="lab-btn" href="https://temple.2i2c.cloud/hub/user-redirect/git-pull?repo=https%3A%2F%2Fgithub.com%2Flaserchemist%2Fdata&amp;urlpath=lab%2Ftree%2Fdata%2FFall%202026%2FGroup-project%2FGroupProject_PeerReview.ipynb&amp;branch=main" target="_blank"><span class="lab-title">⭐ Peer Review</span><br><span class="lab-desc">Rate each team 0–10 on five characteristics</span></a>
+<a class="lab-btn" href="https://temple.2i2c.cloud/hub/user-redirect/git-pull?repo=https%3A%2F%2Fgithub.com%2Flaserchemist%2Fdata&amp;urlpath=lab%2Ftree%2Fdata%2FFall%202026%2FGroup-project%2FGroupProject_Summary.ipynb&amp;branch=main" target="_blank"><span class="lab-title">🏅 Team Summary</span><br><span class="lab-desc">Accolades, final submission, ratings & feedback</span></a>
+</div>
+
+<hr style="border-top:1px solid var(--silver);">
+<p style="color:var(--silver);font-size:0.85em;">Back to <a href="./index.html" style="color:var(--silver-light);">🏠 Labs &amp; Activities</a></p>
+</div>
+</body>
+</html>
