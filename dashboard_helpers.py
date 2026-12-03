@@ -33,6 +33,17 @@ EMAIL_DOMAIN = "@temple.edu"   # appended to Canvas 'SIS Login ID' to match hub 
 # flow into its own separate Sheet (not the submissions Sheet above).
 OFFICE_VISITS_SHEET_ID = "1P8-e_bM6sOjyiJf9Q3ESnQSVPYiReGJDLU7Kcbd6ddU"
 
+# Preferred source (since Nov 2026): meetings.json, rewritten by the Power Automate flow on every
+# form submission and shared as "Anyone with the link can view". The link is a SECRET (anyone
+# holding it can read student names): it is read from the MEETINGS_JSON_URL environment variable,
+# or from this one-line text file, and is never printed. If neither exists, the Sheet above is used.
+# Looked up in this order: env var, then the user's PRIVATE home file (anyone can create it), then an
+# optional admin-managed copy next to the credentials (that folder is read-only for most users and may
+# be readable by every hub user, so prefer the home file for a secret).
+MEETINGS_JSON_URL_FILE = os.path.expanduser("~/.meetings_json_url")
+MEETINGS_JSON_URL_SHARED_FILE = os.path.join(os.path.dirname(CREDS_PATH), "meetings_json_url.txt")
+
+
 # quiz_id prefix marking Course-Assistant onboarding quizzes (CA_Quiz1_...,
 # CA_Onboarding, ...). These are staff completion records, not student
 # grades, so they're kept out of every student-facing submission view and
@@ -818,6 +829,57 @@ def _frame_from_values(values):
     return pd.DataFrame([r[:len(header)] for r in rows], columns=header), hdr_i
 
 
+def _meetings_json_url():
+    url = (os.getenv("MEETINGS_JSON_URL") or "").strip()
+    for path in (MEETINGS_JSON_URL_FILE, MEETINGS_JSON_URL_SHARED_FILE):
+        if not url and os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                url = f.read().strip()
+    return url
+
+
+def _values_from_meetings_json(url):
+    """Download meetings.json and return it as a cell grid (header row + rows), like a Sheet."""
+    import http.cookiejar, urllib.request
+    from datetime import datetime, timedelta
+    if re.search(r"(sharepoint\.com|1drv\.ms|onedrive\.live\.com)", url, re.I) and "download=1" not in url:
+        url += ("&" if "?" in url else "?") + "download=1"
+    # SharePoint "Anyone" links bounce through a guest page that sets a cookie
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    opener.addheaders = [("User-Agent", "Mozilla/5.0 (instructor-dashboard)")]
+    try:
+        with opener.open(url, timeout=90) as r:
+            obj = json.loads(r.read().decode("utf-8-sig"))
+    except Exception as e:      # not chained: the traceback must not expose the secret link
+        raise RuntimeError(f"meetings.json could not be read ({type(e).__name__}) - check the share "
+                           "link is 'Anyone with the link can view'") from None
+    if isinstance(obj, dict):
+        obj = obj.get("value", obj.get("rows", []))
+    if not isinstance(obj, list):
+        raise RuntimeError("meetings.json must be a list of rows")
+    df = pd.DataFrame(obj)
+    if df.empty:
+        return [list(OFFICE_VISIT_COLUMNS[:9])]
+    df = df[[c for c in df.columns if not str(c).startswith(("@", "ItemInternalId"))]]
+    df.columns = [str(c).replace("_x0020_", " ").strip() for c in df.columns]
+    if df.columns.duplicated().any():     # same field spelled two ways -> merge, keep non-empty
+        df = df.replace("", pd.NA).T.groupby(level=0, sort=False).first().T
+    df = df.fillna("").astype(str)
+
+    def _date(v):                         # Excel serial numbers / ISO -> MM/DD/YYYY
+        v = v.strip()
+        m = re.match(r"^(\d{4})-(\d{2})-(\d{2})", v)
+        if m:
+            return f"{m[2]}/{m[3]}/{m[1]}"
+        if re.match(r"^\d+(\.\d+)?$", v) and 30000 < float(v) < 70000:
+            return (datetime(1899, 12, 30) + timedelta(days=int(float(v)))).strftime("%m/%d/%Y")
+        return v
+    for c in df.columns:
+        if c.lower() == "date":
+            df[c] = df[c].map(_date)
+    return [list(df.columns)] + df.values.tolist()
+
+
 def load_office_visits(sheet_id=None, creds_path=None, rosters_dir=None, csv_path=None):
     """
     Load the Student Meetings Sheet (or a CSV export of it, via csv_path),
@@ -837,9 +899,14 @@ def load_office_visits(sheet_id=None, creds_path=None, rosters_dir=None, csv_pat
             with open(csv_path, newline="", encoding="utf-8-sig") as f:
                 values = list(csv.reader(f))
         else:
-            import gspread
-            gc = gspread.service_account(filename=creds_path)
-            values = gc.open_by_key(sheet_id).sheet1.get_all_values()
+            json_url = _meetings_json_url()
+            if json_url:
+                values = _values_from_meetings_json(json_url)
+                messages.append("ℹ️  Office visits source: meetings.json (Power Automate)")
+            else:
+                import gspread
+                gc = gspread.service_account(filename=creds_path)
+                values = gc.open_by_key(sheet_id).sheet1.get_all_values()
     except FileNotFoundError as e:
         messages.append(f"❌ Office visits: file not found ({e.filename})")
         return pd.DataFrame(), messages
