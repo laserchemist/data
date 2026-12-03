@@ -13,6 +13,9 @@ Instructor:  speaking_wheel('08', start='9:30')                          8 teams
              speaking_wheel('08', start='9:30', date='Wed Dec 9')        the day, shown on the schedule page
              speaking_wheel('08', replay=True)                           spin again to the SAME saved slots
              speaking_wheel('08', start='9:30', redraw=True)             a new draw (the old one is archived)
+             speaking_wheel('08', start='9:30', fixed={'JAWN': 1})       JAWN goes 1st; everyone else is drawn
+             speaking_wheel('08', start='9:30', fixed={'JAWN': 1, 'Data Owls': -1})   ... and Data Owls goes last
+             move_slot('08', 'JAWN', 1)                                  after the draw: JAWN swaps into slot 1
              speaking_schedule('08')                                     the saved schedule, and the projector page
 The schedule page: group_project_schedule_<section>.html in the notebook's folder.
 finals_slideshow() puts the teams in their speaking order when a class has a schedule.
@@ -22,7 +25,7 @@ import os, json, html, random, datetime, shutil
 import group_project as gp
 from group_project import get_section, load_members, _norm_section
 
-__all__ = ['speaking_wheel', 'speaking_schedule', 'load_schedule']
+__all__ = ['speaking_wheel', 'speaking_schedule', 'load_schedule', 'move_slot']
 
 COURSE = 'SCTC 1013 · Elements of Data Science'
 # slice colours: distinct, white text readable on each
@@ -229,7 +232,7 @@ def _semester():
 
 
 def speaking_wheel(section, start='9:30', duration=80, setup=5, wrap_up=5, minutes=None, date='',
-                   redraw=False, replay=False, teams=None):
+                   redraw=False, replay=False, teams=None, fixed=None):
     """Instructor: the Presentation Slot Spinner for one class. Each team (in the class's team order) spins once and
     lands on an open time slot. The slots are drawn when this cell runs and saved; the wheel reveals them.
 
@@ -237,7 +240,10 @@ def speaking_wheel(section, start='9:30', duration=80, setup=5, wrap_up=5, minut
     setup      minutes before the first talk                       wrap_up    minutes kept free at the end
     minutes    minutes per team (None = share the time equally)    date       the day, e.g. 'Wed Dec 9' (for the page)
     replay     spin again to the SAME saved slots                  redraw     a new draw (old one archived)
-    teams      a list of team names instead of every team with members"""
+    teams      a list of team names instead of every team with members
+    fixed      {team: position} pinned before the draw: 1 = first talk, 2 = second, ..., -1 = last, -2 = second to last.
+               The other teams are drawn at random into the open slots. The wheel still spins for a pinned team and
+               lands on its slot."""
     section = _norm_section(section)
     saved = load_schedule(section)
     if saved and not redraw:
@@ -255,7 +261,12 @@ def speaking_wheel(section, start='9:30', duration=80, setup=5, wrap_up=5, minut
         print(f'Class {section} has no teams with members yet.')
         return
     labels, each, warn = _slot_labels(len(names), start, duration, setup, wrap_up, minutes)
-    picks = random.sample(range(len(labels)), len(names))
+    pinned = _pinned(fixed, names, len(labels))
+    if pinned is None:
+        return
+    free = random.sample([k for k in range(len(labels)) if k not in pinned.values()], len(names) - len(pinned))
+    free_iter = iter(free)
+    picks = [pinned[t] if t in pinned else next(free_iter) for t in names]
     sched = {'section': section, 'date': date, 'start': str(start), 'duration': duration, 'setup': setup,
              'wrap_up': wrap_up, 'minutes': each, 'slots': labels, 'drawn_at': gp._now(),
              'order': [{'team': t, 'slot': k, 'time': labels[k]} for t, k in zip(names, picks)]}
@@ -266,6 +277,52 @@ def speaking_wheel(section, start='9:30', duration=80, setup=5, wrap_up=5, minut
     print(f'{len(names)} teams × {each} min · setup {setup} min · wrap-up {wrap_up} min · class {duration} min'
           + (f'\n⚠️ {warn}' if warn else '')
           + (f'\n   The earlier draw was archived: {old}' if old else ''))
+
+
+def _pinned(fixed, names, n):
+    "{team: slot index} from {team: position}; None (with a message) if a team or position is not right."
+    out = {}
+    for team, pos in (fixed or {}).items():
+        if team not in names:
+            print(f'fixed: no team {team!r} here: {", ".join(names)}')
+            return None
+        if not isinstance(pos, int) or pos == 0 or abs(pos) > n:
+            print(f'fixed: {team!r} → {pos!r}: use 1 to {n} (1 = first), or -1 for last.')
+            return None
+        k = pos - 1 if pos > 0 else n + pos
+        if k in out.values():
+            print(f'fixed: two teams were given position {pos}.')
+            return None
+        out[team] = k
+    return out
+
+
+def move_slot(section, team, position):
+    """Instructor: after the draw, put one team in a given speaking position (1 = first, -1 = last). The team that had
+    that slot takes the moved team's old slot (a swap), so nobody else moves. The projector page is rewritten."""
+    section = _norm_section(section)
+    sched = load_schedule(section)
+    if not sched:
+        print(f'Class {section} has no speaking slots yet: speaking_wheel({section!r}, start=..., fixed={{{team!r}: {position}}}).')
+        return
+    n = len(sched['slots'])
+    pin = _pinned({team: position}, [o['team'] for o in sched['order']], n)
+    if pin is None:
+        return
+    k = pin[team]
+    mine = next(o for o in sched['order'] if o['team'] == team)
+    other = next((o for o in sched['order'] if o['slot'] == k), None)
+    if other is mine:
+        print(f'{team} already has slot {k + 1} ({mine["time"]}).')
+        return
+    if other:
+        other['slot'], other['time'] = mine['slot'], mine['time']
+    mine['slot'], mine['time'] = k, sched['slots'][k]
+    sched['moved_at'] = gp._now()
+    _archive(section)
+    gp._write(_path(section), sched)
+    print(f'{team} now speaks at {mine["time"]}' + (f'; {other["team"]} moves to {other["time"]}.' if other else '.'))
+    speaking_schedule(section)
 
 
 # ============================================================================ the schedule
