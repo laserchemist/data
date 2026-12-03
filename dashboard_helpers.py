@@ -2174,13 +2174,13 @@ def _visits_fallback():
     return _VISITS_CACHE["df"]
 
 
-def build_export_tab(df_latest, df_visits):
+def build_export_tab(df_latest, df_visits, df_all=None):
     """Whole Export tab: CSV downloads, then Canvas imports + master roster."""
     build_export_ui(df_latest, df_visits)
     display(widgets.HTML("<hr style='margin:14px 0'><h3 style='margin:4px 0'>🎓 Canvas grade "
                          "imports</h3><p style='color:#555;margin:0 0 6px'>One file per section, "
                          "written to <code>data/rosters/canvas_export/</code>.</p>"))
-    build_canvas_export_ui(df_latest, df_visits)
+    build_canvas_export_ui(df_latest, df_visits, df_all)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -2371,7 +2371,7 @@ def build_master_roster(df_visits=None, rosters_dir=None, path=None):
 
 
 def best_of_scores(df_latest, items, best_n, mode="avg_pct", missing_as_zero=True,
-                   rosters_dir=None, scale_to=100):
+                   rosters_dir=None, scale_to=100, attempt="latest", df_all=None):
     """
     Combine several labs/quizzes into one grade per student: keep each
     student's best `best_n` of `items` (ranked by percentage, so quizzes with
@@ -2382,6 +2382,8 @@ def best_of_scores(df_latest, items, best_n, mode="avg_pct", missing_as_zero=Tru
                    (default 100 -> Canvas column out of 100; 10 -> out of 10, etc.)
       'sum_points' total raw points of the kept items           (Canvas column out of the
                                                                   sum of those items' totals)
+    attempt: 'latest' (default) uses each student's most recent submitted attempt of an item;
+      'best' uses their highest-scoring attempt (needs df_all, the every-attempt table).
     missing_as_zero: an item a student never submitted counts as 0% (it is
       dropped first if they have more than best_n items). If False, students
       are graded on what they submitted (best_n of those, or fewer).
@@ -2404,13 +2406,32 @@ def best_of_scores(df_latest, items, best_n, mode="avg_pct", missing_as_zero=Tru
     if df_roster.empty:
         return pd.DataFrame(), [f"No roster loaded — add roster files to {rosters_dir}"]
 
-    rows = df_latest[df_latest["lab"].astype(str).isin(items)].copy()
-    rows["score_pct"] = pd.to_numeric(rows["score_pct"], errors="coerce").fillna(0.0)
-    rows["correct"] = pd.to_numeric(rows.get("correct", 0), errors="coerce").fillna(0.0)
-    rows["total"] = pd.to_numeric(rows.get("total", 0), errors="coerce").fillna(0.0)
-    if "kind" in rows.columns and rows["kind"].nunique() > 1:
-        # a quiz and a lab sharing an id: keep the quiz row for that student
-        rows = rows.sort_values("kind").drop_duplicates(["user", "lab"], keep="last")
+    use_best = attempt == "best"
+    if use_best and (df_all is None or df_all.empty):
+        msgs.append("ℹ️  Every-attempt data not available — using each student's latest attempt.")
+        use_best = False
+
+    def _prep(src):
+        r = src[src["lab"].astype(str).isin(items)].copy()
+        r["score_pct"] = pd.to_numeric(r["score_pct"], errors="coerce").fillna(0.0)
+        r["correct"] = pd.to_numeric(r.get("correct", 0), errors="coerce").fillna(0.0)
+        r["total"] = pd.to_numeric(r.get("total", 0), errors="coerce").fillna(0.0)
+        if "kind" in r.columns and r["kind"].nunique() > 1:
+            # a quiz and a lab sharing an id: keep the quiz row for that student
+            r = r.sort_values("kind").drop_duplicates(["user", "lab"], keep="last")
+        return r
+
+    rows = _prep(df_latest)
+    if use_best:
+        allr = _prep(df_all)
+        # one row per student+item: the highest percentage (ties -> more points, then the later one)
+        sort_cols = ["score_pct", "correct"] + (["timestamp"] if "timestamp" in allr.columns else [])
+        best_rows = allr.sort_values(sort_cols).drop_duplicates(["user", "lab"], keep="last")
+        chk = best_rows.merge(rows[["user", "lab", "score_pct"]], on=["user", "lab"],
+                              how="left", suffixes=("", "_latest"))
+        n_up = int((chk["score_pct"] > chk["score_pct_latest"].fillna(-1) + 1e-9).sum())
+        msgs.append(f"ℹ️  Best attempt used: {n_up} student-item pair(s) score higher than their latest attempt.")
+        rows = best_rows
 
     totals = rows.groupby("lab")["total"].max().reindex(items)
     if mode == "sum_points" and totals.dropna().nunique() > 1:
@@ -2459,13 +2480,15 @@ def best_of_scores(df_latest, items, best_n, mode="avg_pct", missing_as_zero=Tru
 
 
 def export_best_of_for_canvas(df_latest, items, best_n, mode="avg_pct", missing_as_zero=True,
-                              column=None, rosters_dir=None, output_dir=None, scale_to=100):
+                              column=None, rosters_dir=None, output_dir=None, scale_to=100,
+                              attempt="latest", df_all=None):
     """Write one Canvas import CSV per section with the best-N grade, plus a
     _details.csv (every item's %, what was kept/dropped) for checking — the
     details file is NOT for uploading. Returns the list of paths written."""
     output_dir = output_dir or CANVAS_EXPORT_DIR
     os.makedirs(output_dir, exist_ok=True)
-    table, msgs = best_of_scores(df_latest, items, best_n, mode, missing_as_zero, rosters_dir, scale_to)
+    table, msgs = best_of_scores(df_latest, items, best_n, mode, missing_as_zero, rosters_dir,
+                                 scale_to, attempt, df_all)
     for m in msgs:
         print(m)
     if table.empty:
@@ -2488,12 +2511,12 @@ def export_best_of_for_canvas(df_latest, items, best_n, mode="avg_pct", missing_
     table.to_csv(details, index=False)
     unit = f"average scaled to {scale_to:g}" if mode == "avg_pct" else "raw points"
     print(f"ℹ️  Column '{column}' = best {best_n} of {len(items)} ({', '.join(items)}; "
-          f"{dropped_n} lowest dropped), {unit}. "
+          f"{dropped_n} lowest dropped; {attempt} attempt), {unit}. "
           f"Checking file (do NOT upload): {details}")
     return written
 
 
-def _best_of_ui(df_latest):
+def _best_of_ui(df_latest, df_all=None):
     """Widgets for 'average of several quizzes, dropping the lowest N, scaled to a value' -> Canvas.
     Build one group at a time and Export it, or add several groups to a batch and export them together."""
     names = sorted(df_latest["lab"].astype(str).unique().tolist())
@@ -2510,6 +2533,9 @@ def _best_of_ui(df_latest):
                             description="Grade as:", layout=widgets.Layout(width="330px"))
     zero = widgets.Checkbox(value=True, description="Missing = 0%", indent=False,
                             layout=widgets.Layout(width="140px"))
+    attempt = widgets.Dropdown(options=[("Latest attempt", "latest"), ("Best attempt", "best")],
+                               value="latest", description="Attempt:", layout=widgets.Layout(width="250px"),
+                               disabled=df_all is None or df_all.empty)
     col = widgets.Text(description="Column:", layout=widgets.Layout(width="420px"),
                        placeholder="Canvas assignment name")
     prev_btn = widgets.Button(description="👀 Preview", layout=widgets.Layout(width="110px"))
@@ -2542,13 +2568,14 @@ def _best_of_ui(df_latest):
         n = len(pick.value)
         return dict(items=list(pick.value), best_n=n - int(drop.value), mode=mode.value,
                     missing_as_zero=zero.value, scale_to=float(scale.value),
-                    column=col.value.strip() or None)
+                    attempt=attempt.value, column=col.value.strip() or None)
 
     def _show_batch():
         batch_html.value = ("<b>Batch:</b> " + ("(empty)" if not batch else "<br>".join(
             f"{k}. <code>{c['column'] or 'auto'}</code> — {', '.join(c['items'])} "
             f"(drop {len(c['items']) - c['best_n']}"
-            + (f", out of {c['scale_to']:g}" if c['mode'] == 'avg_pct' else ", raw points") + ")"
+            + (f", out of {c['scale_to']:g}" if c['mode'] == 'avg_pct' else ", raw points")
+            + f", {c['attempt']} attempt)"
             for k, c in enumerate(batch, 1))))
 
     def _preview(b=None):
@@ -2556,7 +2583,8 @@ def _best_of_ui(df_latest):
             clear_output(wait=True)
             c = _cfg()
             table, msgs = best_of_scores(df_latest, c["items"], c["best_n"], c["mode"],
-                                         c["missing_as_zero"], scale_to=c["scale_to"])
+                                         c["missing_as_zero"], scale_to=c["scale_to"],
+                                         attempt=c["attempt"], df_all=df_all)
             for m in msgs:
                 print(m)
             if table.empty:
@@ -2571,7 +2599,7 @@ def _best_of_ui(df_latest):
     def _export(b=None):
         with out:
             clear_output(wait=True)
-            export_best_of_for_canvas(df_latest, **_cfg())
+            export_best_of_for_canvas(df_latest, df_all=df_all, **_cfg())
 
     def _add(b=None):
         c = _cfg()
@@ -2595,7 +2623,7 @@ def _best_of_ui(df_latest):
                 return
             for k, c in enumerate(batch, 1):
                 print(f"── group {k} of {len(batch)} ──")
-                export_best_of_for_canvas(df_latest, **c)
+                export_best_of_for_canvas(df_latest, df_all=df_all, **c)
     prev_btn.on_click(_preview)
     exp_btn.on_click(_export)
     add_btn.on_click(_add)
@@ -2606,14 +2634,14 @@ def _best_of_ui(df_latest):
     display(widgets.HTML("<br><b>Average of several quizzes → Canvas</b> "
                          "<span style='color:#666'>(⌘/Ctrl-click to pick items; each student's lowest "
                          "scores are dropped, ranked by %; scaled to the value you choose)</span>"))
-    display(widgets.HBox([pick, widgets.VBox([widgets.HBox([drop, scale, zero]), mode, col,
+    display(widgets.HBox([pick, widgets.VBox([widgets.HBox([drop, scale, zero]), widgets.HBox([mode, attempt]), col,
                                               widgets.HBox([prev_btn, exp_btn]),
                                               widgets.HBox([add_btn, clr_btn, expb_btn])])]))
     display(batch_html)
     display(out)
 
 
-def build_canvas_export_ui(df_latest, df_visits=None):
+def build_canvas_export_ui(df_latest, df_visits=None, df_all=None):
     """Export tab, Canvas part: lab/quiz grades per section, office-visit
     counts per section, and the shareable master roster."""
     # ── lab / quiz scores ──
@@ -2638,7 +2666,7 @@ def build_canvas_export_ui(df_latest, df_visits=None):
         display(widgets.HTML("<b>Lab / quiz grades → Canvas</b> (one file per section)"))
         display(widgets.HBox([lab_dd, score_dd, lab_btn]))
         display(lab_out)
-        _best_of_ui(df_latest)
+        _best_of_ui(df_latest, df_all)
 
     # ── office visits ──
     if df_visits is None:
@@ -2700,3 +2728,117 @@ def export(df_latest, lab="all"):
     fname = f"submissions_{lab}.csv"
     src.to_csv(fname, index=False)
     print(f"Saved {len(src)} rows -> {fname}")
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+#  ONE-CALL ENTRY POINTS  (the notebook only needs:  import dashboard_helpers as dh; dh.dashboard())
+# ══════════════════════════════════════════════════════════════════════════════
+def dashboard(semester=None):
+    """The whole Instructor Dashboard: Refresh button, Semester menu, status lines and the six tabs."""
+    try:                                            # inline plots, plain styling (as the notebook did)
+        import matplotlib
+        matplotlib.use("module://matplotlib_inline.backend_inline")
+        plt.style.use("default")
+    except Exception:
+        pass
+
+    header = widgets.HTML()
+    refresh_btn = widgets.Button(description="🔄 Refresh all data", button_style="primary",
+                                 layout=widgets.Layout(width="200px"))
+    semester_dd = widgets.Dropdown(options=list(SEMESTERS.keys()),
+                                   value=semester if semester in SEMESTERS else DEFAULT_SEMESTER,
+                                   description="Semester:", layout=widgets.Layout(width="220px"))
+    status_out = widgets.Output()
+    tabs_out = widgets.Output()
+    _raw = {}   # unfiltered data from the last fetch — semester changes filter this, no re-fetch
+
+    def fetch(_=None):
+        """Hit Sheets/disk once, cache the unfiltered result, then render."""
+        with status_out:
+            clear_output(wait=True)
+            df_all, df_latest, df_ca, df_quiz_status, messages = load_all()
+            df_visits, visit_messages = load_office_visits()
+            df_act, act_messages = load_student_activity()
+            _raw.update(df_all=df_all, df_latest=df_latest, df_ca=df_ca,
+                        df_quiz_status=df_quiz_status, df_visits=df_visits, df_act=df_act)
+            for m in messages + visit_messages + act_messages:
+                print(m)
+        render()
+
+    def render(_=None):
+        """Filter the cached data to the selected semester and rebuild the tabs (no network/disk)."""
+        if not _raw:
+            return
+        sem = semester_dd.value
+        df_all     = filter_by_semester(_raw["df_all"],     "timestamp",    sem)
+        df_latest  = filter_by_semester(_raw["df_latest"],  "timestamp",    sem)
+        df_ca      = filter_by_semester(_raw["df_ca"],      "timestamp",    sem)
+        df_visits  = filter_by_semester(_raw["df_visits"],  "timestamp_dt", sem)
+        df_qstatus = filter_by_semester(_raw["df_quiz_status"], "timestamp", sem)
+        df_act     = filter_activity_by_semester(_raw["df_act"], sem)
+
+        def _kind(df, k):
+            return df[df["kind"] == k] if "kind" in df.columns else df.iloc[0:0]
+        labs_all,  labs_latest = _kind(df_all, "lab"),  _kind(df_latest, "lab")
+        quiz_all,  quiz_latest = _kind(df_all, "quiz"), _kind(df_latest, "quiz")
+
+        help_links = help_links_html()
+        header.value = (
+            f"<h1 style='margin-bottom:0;color:{NAVY};'>📊 Instructor Dashboard</h1>"
+            f"<p style='color:#666;margin-top:2px;'>{sem} · last refreshed "
+            f"{now_local():%b %d, %Y %I:%M %p} (ET)"
+            + (f" · {help_links}" if help_links else "") + "</p>"
+            f"<div style='background:#f4f7fa;border-left:4px solid {CHERRY};"
+            f"padding:8px 12px;margin:6px 0 4px;color:#333;'>"
+            f"<b>How to use:</b> 🔄 <b>Refresh all data</b> pulls the newest submissions, quizzes and "
+            f"office visits (plus weekly hub hours) · read the ✅/⚠️ status lines · then pick a <b>tab</b> "
+            f"below and narrow it with its <b>Section</b> menu.</div>")
+
+        with tabs_out:
+            clear_output(wait=True)
+            outs = [widgets.Output() for _ in range(6)]
+            tab = widgets.Tab(children=outs)
+            for i, title in enumerate(["📚 Labs", "📝 Quizzes", "🏫 Office Visits",
+                                       "👥 Student Activity", "🎓 CA Onboarding", "📤 Export"]):
+                tab.set_title(i, title)
+            display(tab)
+            with outs[0]:
+                build_dashboard(labs_all, labs_latest, item_label="Lab")
+            with outs[1]:
+                build_quiz_ui(quiz_all, quiz_latest, df_qstatus)
+            with outs[2]:
+                build_office_visits_ui(df_visits)
+            with outs[3]:
+                build_student_activity_ui(df_act, df_all)
+            with outs[4]:
+                build_ca_onboarding_ui(df_ca)
+            with outs[5]:
+                build_export_tab(df_latest, df_visits, df_all)
+
+    refresh_btn.on_click(fetch)
+    semester_dd.observe(render, names="value")
+    display(widgets.VBox([header, widgets.HBox([refresh_btn, semester_dd]), status_out, tabs_out]))
+    fetch()
+
+
+def export_quiz(semester=None):
+    """Quiz → Canvas export on its own: average of several quizzes (or labs), drop the lowest N,
+    scale to any value, one group or a batch.  Loads the data itself — just call  dh.export_quiz()."""
+    sem = semester if semester in SEMESTERS else DEFAULT_SEMESTER
+    df_all, df_latest, df_ca, df_quiz_status, messages = load_all()
+    for m in messages:                              # only things that need attention
+        if m.lstrip().startswith(("❌", "⚠️")):
+            print(m)
+    if df_latest is None or df_latest.empty:
+        print("No quiz/lab data loaded — check the messages above.")
+        return
+    df_latest = filter_by_semester(df_latest, "timestamp", sem)
+    df_all = filter_by_semester(df_all, "timestamp", sem)
+    if df_latest.empty:
+        print(f"No submissions in {sem}.")
+        return
+    n_q = df_latest.loc[df_latest.get("kind", "") == "quiz", "lab"].nunique() if "kind" in df_latest.columns else 0
+    display(widgets.HTML(f"<h3 style='color:{NAVY};margin-bottom:0'>📝 Quiz grades → Canvas "
+                         f"<span style='font-weight:normal;color:#666'>· {sem} · {n_q} quiz(zes), "
+                         f"{df_latest['user'].nunique()} student(s) · files go to <code>{CANVAS_EXPORT_DIR}</code></span></h3>"))
+    _best_of_ui(df_latest, df_all)
