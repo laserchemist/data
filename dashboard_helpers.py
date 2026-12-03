@@ -2370,7 +2370,7 @@ def build_master_roster(df_visits=None, rosters_dir=None, path=None):
     return master
 
 
-def best_of_scores(df_latest, items, best_n, mode="avg_pct", missing_as_zero=True,
+def best_of_scores(df_latest, items, best_n, mode="avg_pct", missing_as_zero=False,
                    rosters_dir=None, scale_to=100, attempt="latest", df_all=None):
     """
     Combine several labs/quizzes into one grade per student: keep each
@@ -2479,7 +2479,7 @@ def best_of_scores(df_latest, items, best_n, mode="avg_pct", missing_as_zero=Tru
     return table, msgs
 
 
-def export_best_of_for_canvas(df_latest, items, best_n, mode="avg_pct", missing_as_zero=True,
+def export_best_of_for_canvas(df_latest, items, best_n, mode="avg_pct", missing_as_zero=False,
                               column=None, rosters_dir=None, output_dir=None, scale_to=100,
                               attempt="latest", df_all=None):
     """Write one Canvas import CSV per section with the best-N grade, plus a
@@ -2531,7 +2531,9 @@ def _best_of_ui(df_latest, df_all=None):
     mode = widgets.Dropdown(options=[("Average % (scaled to the value at left)", "avg_pct"),
                                      ("Total raw points", "sum_points")],
                             description="Grade as:", layout=widgets.Layout(width="330px"))
-    zero = widgets.Checkbox(value=True, description="Missing = 0%", indent=False,
+    zero = widgets.Checkbox(value=False, description="Missing = 0%", indent=False,
+                            tooltip="Off (default): an item a student never submitted is ignored, and a student "
+                                    "with no submissions gets no grade. On: it counts as 0%.",
                             layout=widgets.Layout(width="140px"))
     attempt = widgets.Dropdown(options=[("Latest attempt", "latest"), ("Best attempt", "best")],
                                value="latest", description="Attempt:", layout=widgets.Layout(width="250px"),
@@ -2633,7 +2635,8 @@ def _best_of_ui(df_latest, df_all=None):
 
     display(widgets.HTML("<br><b>Average of several quizzes → Canvas</b> "
                          "<span style='color:#666'>(⌘/Ctrl-click to pick items; each student's lowest "
-                         "scores are dropped, ranked by %; scaled to the value you choose)</span>"))
+                         "scores are dropped, ranked by %; scaled to the value you choose; "
+                         "missing quizzes are ignored unless 'Missing = 0%' is ticked)</span>"))
     display(widgets.HBox([pick, widgets.VBox([widgets.HBox([drop, scale, zero]), widgets.HBox([mode, attempt]), col,
                                               widgets.HBox([prev_btn, exp_btn]),
                                               widgets.HBox([add_btn, clr_btn, expb_btn])])]))
