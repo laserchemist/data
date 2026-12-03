@@ -2326,14 +2326,15 @@ def build_master_roster(df_visits=None, rosters_dir=None, path=None):
 
 
 def best_of_scores(df_latest, items, best_n, mode="avg_pct", missing_as_zero=True,
-                   rosters_dir=None):
+                   rosters_dir=None, scale_to=100):
     """
     Combine several labs/quizzes into one grade per student: keep each
     student's best `best_n` of `items` (ranked by percentage, so quizzes with
     different point totals compare fairly) and drop the rest.
 
     mode:
-      'avg_pct'    average percentage of the kept items, 0-100  (Canvas column out of 100)
+      'avg_pct'    average percentage of the kept items, scaled to `scale_to`
+                   (default 100 -> Canvas column out of 100; 10 -> out of 10, etc.)
       'sum_points' total raw points of the kept items           (Canvas column out of the
                                                                   sum of those items' totals)
     missing_as_zero: an item a student never submitted counts as 0% (it is
@@ -2389,7 +2390,7 @@ def best_of_scores(df_latest, items, best_n, mode="avg_pct", missing_as_zero=Tru
         if mode == "sum_points":
             score = float(pts.loc[user, kept].fillna(0).sum()) if kept else 0.0
         else:
-            score = float(cand[kept].mean()) if kept else 0.0
+            score = float(cand[kept].mean()) * float(scale_to) / 100.0 if kept else 0.0
         out_rows.append({"user": user, "kept": ", ".join(kept),
                          "dropped": ", ".join(i for i in items if i not in kept),
                          "score": round(score, 2)})
@@ -2413,18 +2414,20 @@ def best_of_scores(df_latest, items, best_n, mode="avg_pct", missing_as_zero=Tru
 
 
 def export_best_of_for_canvas(df_latest, items, best_n, mode="avg_pct", missing_as_zero=True,
-                              column=None, rosters_dir=None, output_dir=None):
+                              column=None, rosters_dir=None, output_dir=None, scale_to=100):
     """Write one Canvas import CSV per section with the best-N grade, plus a
     _details.csv (every item's %, what was kept/dropped) for checking — the
     details file is NOT for uploading. Returns the list of paths written."""
     output_dir = output_dir or CANVAS_EXPORT_DIR
     os.makedirs(output_dir, exist_ok=True)
-    table, msgs = best_of_scores(df_latest, items, best_n, mode, missing_as_zero, rosters_dir)
+    table, msgs = best_of_scores(df_latest, items, best_n, mode, missing_as_zero, rosters_dir, scale_to)
     for m in msgs:
         print(m)
     if table.empty:
         return []
-    column = column or f"Quiz average (best {best_n} of {len(items)})"
+    dropped_n = len(items) - int(best_n)
+    column = column or (f"Quiz average (drop {dropped_n}, out of {scale_to:g})" if mode == "avg_pct"
+                        else f"Quiz points (drop {dropped_n})")
     stem = _safe(column).lower()
     written = []
     for section, g in table.groupby("section"):
@@ -2438,55 +2441,84 @@ def export_best_of_for_canvas(df_latest, items, best_n, mode="avg_pct", missing_
         print(f"Saved {len(out)} row(s) -> {path}")
     details = os.path.join(output_dir, f"{stem}_details.csv")
     table.to_csv(details, index=False)
-    unit = "%, out of 100" if mode == "avg_pct" else "raw points"
-    print(f"ℹ️  Column '{column}' = best {best_n} of {len(items)} ({', '.join(items)}), {unit}. "
+    unit = f"average scaled to {scale_to:g}" if mode == "avg_pct" else "raw points"
+    print(f"ℹ️  Column '{column}' = best {best_n} of {len(items)} ({', '.join(items)}; "
+          f"{dropped_n} lowest dropped), {unit}. "
           f"Checking file (do NOT upload): {details}")
     return written
 
 
 def _best_of_ui(df_latest):
-    """Widgets for best-N-of-several export (part of build_canvas_export_ui)."""
+    """Widgets for 'average of several quizzes, dropping the lowest N, scaled to a value' -> Canvas.
+    Build one group at a time and Export it, or add several groups to a batch and export them together."""
     names = sorted(df_latest["lab"].astype(str).unique().tolist())
     quizzes = sorted(df_latest.loc[df_latest.get("kind", pd.Series("lab", index=df_latest.index)) == "quiz",
                                    "lab"].astype(str).unique()) if "kind" in df_latest.columns else []
     pick = widgets.SelectMultiple(options=names, value=tuple(quizzes), rows=min(8, max(4, len(names))),
                                   description="Items:", layout=widgets.Layout(width="300px"))
-    best = widgets.BoundedIntText(value=max(1, len(quizzes) - 1) if len(quizzes) > 1 else 1,
-                                  min=1, max=max(1, len(names)), description="Keep best:",
-                                  layout=widgets.Layout(width="170px"))
-    mode = widgets.Dropdown(options=[("Average % (out of 100)", "avg_pct"), ("Total raw points", "sum_points")],
-                            description="Grade as:", layout=widgets.Layout(width="270px"))
+    drop = widgets.BoundedIntText(value=1 if len(quizzes) > 1 else 0, min=0, max=max(0, len(quizzes) - 1),
+                                  description="Drop lowest:", layout=widgets.Layout(width="190px"))
+    scale = widgets.BoundedFloatText(value=100, min=0.01, max=1000, step=1, description="Scale to:",
+                                     layout=widgets.Layout(width="190px"))
+    mode = widgets.Dropdown(options=[("Average % (scaled to the value at left)", "avg_pct"),
+                                     ("Total raw points", "sum_points")],
+                            description="Grade as:", layout=widgets.Layout(width="330px"))
     zero = widgets.Checkbox(value=True, description="Missing = 0%", indent=False,
                             layout=widgets.Layout(width="140px"))
-    col = widgets.Text(description="Column:", layout=widgets.Layout(width="360px"),
+    col = widgets.Text(description="Column:", layout=widgets.Layout(width="420px"),
                        placeholder="Canvas assignment name")
-    prev_btn = widgets.Button(description="👀 Preview", layout=widgets.Layout(width="120px"))
-    exp_btn = widgets.Button(description="📤 Export best-of for Canvas", button_style="success",
-                             layout=widgets.Layout(width="240px"))
-    out = widgets.Output()
+    prev_btn = widgets.Button(description="👀 Preview", layout=widgets.Layout(width="110px"))
+    exp_btn = widgets.Button(description="📤 Export this group", button_style="success",
+                             layout=widgets.Layout(width="190px"))
+    add_btn = widgets.Button(description="➕ Add to batch", layout=widgets.Layout(width="140px"))
+    clr_btn = widgets.Button(description="🗑 Clear batch", layout=widgets.Layout(width="130px"))
+    expb_btn = widgets.Button(description="📤 Export whole batch", button_style="success",
+                              layout=widgets.Layout(width="190px"))
+    batch, batch_html, out = [], widgets.HTML(), widgets.Output()
+
+    def _auto_name():
+        n = len(pick.value)
+        return (f"Quiz average (drop {drop.value}, out of {scale.value:g})" if mode.value == "avg_pct"
+                else f"Quiz points (drop {drop.value})") if n else ""
 
     def _sync(change=None):
         n = len(pick.value)
-        best.max = max(1, n)
-        if best.value > best.max:
-            best.value = best.max
-        if not col.value or col.value.startswith("Quiz average (best"):
-            col.value = f"Quiz average (best {best.value} of {n})" if n else ""
-    pick.observe(_sync, names="value")
-    best.observe(_sync, names="value")
+        drop.max = max(0, n - 1)
+        if drop.value > drop.max:
+            drop.value = drop.max
+        scale.disabled = mode.value != "avg_pct"
+        if not col.value or col.value.startswith(("Quiz average (", "Quiz points (")):
+            col.value = _auto_name()
+    for w in (pick, drop, scale, mode):
+        w.observe(_sync, names="value")
     _sync()
+
+    def _cfg():
+        n = len(pick.value)
+        return dict(items=list(pick.value), best_n=n - int(drop.value), mode=mode.value,
+                    missing_as_zero=zero.value, scale_to=float(scale.value),
+                    column=col.value.strip() or None)
+
+    def _show_batch():
+        batch_html.value = ("<b>Batch:</b> " + ("(empty)" if not batch else "<br>".join(
+            f"{k}. <code>{c['column'] or 'auto'}</code> — {', '.join(c['items'])} "
+            f"(drop {len(c['items']) - c['best_n']}"
+            + (f", out of {c['scale_to']:g}" if c['mode'] == 'avg_pct' else ", raw points") + ")"
+            for k, c in enumerate(batch, 1))))
 
     def _preview(b=None):
         with out:
             clear_output(wait=True)
-            table, msgs = best_of_scores(df_latest, pick.value, best.value, mode.value, zero.value)
+            c = _cfg()
+            table, msgs = best_of_scores(df_latest, c["items"], c["best_n"], c["mode"],
+                                         c["missing_as_zero"], scale_to=c["scale_to"])
             for m in msgs:
                 print(m)
             if table.empty:
                 return
             sc = table["score"]
-            print(f"{len(table)} student(s) · mean {sc.mean():.1f} · median {sc.median():.1f} · "
-                  f"min {sc.min():.1f} · max {sc.max():.1f}")
+            print(f"{len(table)} student(s) · mean {sc.mean():.2f} · median {sc.median():.2f} · "
+                  f"min {sc.min():.2f} · max {sc.max():.2f}")
             display(table.drop(columns=["user"]).head(25))
             if len(table) > 25:
                 print(f"… {len(table) - 25} more in the details file after export")
@@ -2494,16 +2526,45 @@ def _best_of_ui(df_latest):
     def _export(b=None):
         with out:
             clear_output(wait=True)
-            export_best_of_for_canvas(df_latest, pick.value, best.value, mode.value, zero.value,
-                                      column=col.value.strip() or None)
+            export_best_of_for_canvas(df_latest, **_cfg())
+
+    def _add(b=None):
+        c = _cfg()
+        if len(c["items"]) < 2:
+            with out:
+                clear_output(wait=True)
+                print("Pick at least two items first.")
+            return
+        batch.append(c)
+        _show_batch()
+
+    def _clear(b=None):
+        batch.clear()
+        _show_batch()
+
+    def _export_batch(b=None):
+        with out:
+            clear_output(wait=True)
+            if not batch:
+                print("Batch is empty — pick items and click ➕ Add to batch.")
+                return
+            for k, c in enumerate(batch, 1):
+                print(f"── group {k} of {len(batch)} ──")
+                export_best_of_for_canvas(df_latest, **c)
     prev_btn.on_click(_preview)
     exp_btn.on_click(_export)
+    add_btn.on_click(_add)
+    clr_btn.on_click(_clear)
+    expb_btn.on_click(_export_batch)
+    _show_batch()
 
-    display(widgets.HTML("<br><b>Best N of several quizzes → Canvas</b> "
+    display(widgets.HTML("<br><b>Average of several quizzes → Canvas</b> "
                          "<span style='color:#666'>(⌘/Ctrl-click to pick items; each student's lowest "
-                         "scores are dropped, ranked by %; only submitted attempts count)</span>"))
-    display(widgets.HBox([pick, widgets.VBox([widgets.HBox([best, zero]), mode, col,
-                                              widgets.HBox([prev_btn, exp_btn])])]))
+                         "scores are dropped, ranked by %; scaled to the value you choose)</span>"))
+    display(widgets.HBox([pick, widgets.VBox([widgets.HBox([drop, scale, zero]), mode, col,
+                                              widgets.HBox([prev_btn, exp_btn]),
+                                              widgets.HBox([add_btn, clr_btn, expb_btn])])]))
+    display(batch_html)
     display(out)
 
 
